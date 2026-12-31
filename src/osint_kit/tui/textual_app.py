@@ -9,6 +9,7 @@ description (:mod:`osint_kit.tui.fields`) and the answer-to-argv path
 from __future__ import annotations
 
 import argparse
+import contextlib
 import time
 import webbrowser
 from collections import Counter
@@ -22,6 +23,8 @@ from textual.app import App, ComposeResult
 from textual.binding import BindingType
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.query import NoMatches
+from textual.dom import NoScreen
+from textual.events import Mount
 from textual.screen import ModalScreen, Screen
 from textual.theme import Theme
 from textual.widget import Widget
@@ -31,13 +34,14 @@ from textual.widgets import (
     Collapsible,
     DataTable,
     Footer,
-    Header,
     Input,
     Label,
     OptionList,
     Select,
     Static,
 )
+from textual.widgets import Header as TextualHeader
+from textual.widgets._header import HeaderTitle
 from textual.widgets.option_list import Option
 
 from osint_kit import __version__
@@ -447,6 +451,25 @@ def _summary(report: Report, elapsed: float) -> str:
 
 
 # ---------------------------------------------------------------------- screens
+
+
+class Header(TextualHeader):
+    """Textual's Header with sync title watchers that tolerate a torn-down screen.
+
+    Textual's own watchers are async coroutines; on slow runners one can run
+    after the HeaderTitle was removed and raise NoMatches as an unraisable
+    exception. Sync callbacks that ignore that case keep screen switches quiet.
+    """
+
+    def _on_mount(self, _: Mount) -> None:
+        def set_title() -> None:
+            with contextlib.suppress(NoMatches, NoScreen):
+                self.query_one(HeaderTitle).update(self.format_title())
+
+        self.watch(self.app, "title", set_title)
+        self.watch(self.app, "sub_title", set_title)
+        self.watch(self.screen, "title", set_title)
+        self.watch(self.screen, "sub_title", set_title)
 
 
 class PluginListScreen(Screen[None]):
