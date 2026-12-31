@@ -283,6 +283,7 @@ def test_cli_me_without_an_export_explains_the_steps(
     assert "No Instagram export found" in message
     assert "Accounts Center" in message
     assert "osint-kit me --path PATH" in message
+    assert "TUTORIAL.md" in message
 
 
 def test_cli_me_missing_path_is_an_error() -> None:

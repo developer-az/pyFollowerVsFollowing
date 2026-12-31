@@ -2,7 +2,10 @@
 
 Run from the repository root:
 
-    python docs/screenshots/capture.py --chrome "C:/Program Files/Google/Chrome/Application/chrome.exe"
+    python docs/screenshots/capture.py [--chrome PATH]
+
+Chrome, Chromium, or Edge is found automatically on Windows, macOS, and Linux,
+or pass its path with ``--chrome``.
 
 Textual exports each screen as an SVG; Chrome turns it into a crisp PNG at 2x
 because it is the one renderer on this machine that has the font the SVG asks
@@ -33,6 +36,9 @@ CHROME_CANDIDATES = (
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 )
 
 
@@ -42,7 +48,12 @@ def chrome_binary(explicit: str | None) -> Path:
     for candidate in CHROME_CANDIDATES:
         if Path(candidate).is_file():
             return Path(candidate)
-    found = shutil.which("chrome") or shutil.which("msedge") or shutil.which("chromium")
+    found = (
+        shutil.which("chrome")
+        or shutil.which("google-chrome")
+        or shutil.which("msedge")
+        or shutil.which("chromium")
+    )
     if found:
         return Path(found)
     raise SystemExit("no Chromium-family browser found; pass --chrome PATH")
@@ -97,10 +108,10 @@ async def capture() -> None:
         # Relative paths keep the machine's home directory out of the pictures.
         form.query_one(
             "#field-followers", Input
-        ).value = "tests\\fixtures\\instagram_html\\followers_1.html"
+        ).value = "tests/fixtures/instagram_html/followers_1.html"
         form.query_one(
             "#field-following", Input
-        ).value = "tests\\fixtures\\instagram_html\\following.html"
+        ).value = "tests/fixtures/instagram_html/following.html"
         await pilot.pause()
         shots["02-fill-in-the-form"] = app.export_screenshot()
 

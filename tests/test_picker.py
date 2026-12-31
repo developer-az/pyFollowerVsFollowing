@@ -41,6 +41,7 @@ def test_folder_capable_questions_allow_a_folder() -> None:
     followed = target_for("social_diff", make_field("followers", "paths"))
     assert followed is not None
     assert followed.folder_ok is True
+    assert followed.matches("instagram-2026-12-31.zip")
     assert followed.title  # the question wording, not the metavar
 
     image = target_for("exif", make_field("images", "paths"))

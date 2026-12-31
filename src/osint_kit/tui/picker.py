@@ -31,7 +31,7 @@ from osint_kit.tui.fields import Field
 
 IMAGE_TYPES = ("*.jpg", "*.jpeg", "*.png", "*.heic", "*.tif", "*.tiff", "*.webp")
 LOG_TYPES = ("*.log", "*.txt", "*.json", "*.log.gz")
-EXPORT_TYPES = ("*.html", "*.json")
+EXPORT_TYPES = ("*.html", "*.json", "*.zip")
 MAIL_TYPES = ("*.eml", "*.txt", "*.msg")
 
 #: Patterns and whether a folder is a valid answer, per ``plugin:dest``.

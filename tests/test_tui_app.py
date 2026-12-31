@@ -279,6 +279,7 @@ def test_detected_export_is_offered() -> None:
     assert "don't follow you back: 2 · you don't follow back: 2" in rendered
     assert "You follow them, they don't follow you back (2)" in rendered
     assert "They follow you, you don't follow back (2)" in rendered
+    assert "How to get your Instagram export" not in rendered
 
 
 def test_detected_zip_export_is_offered(tmp_path: Path) -> None:
@@ -302,6 +303,26 @@ def test_detected_zip_export_is_offered(tmp_path: Path) -> None:
     assert session.run() == 0
     rendered = output.getvalue()
     assert "you follow: 4 · follow you: 3 · mutual: 2" in rendered
+
+
+def test_social_diff_without_an_export_shows_the_steps() -> None:
+    session, output = app(
+        [
+            ("choice", "1"),
+            ("text", str(HTML)),
+            ("text", str(HTML / "following.html")),
+            ("text", ""),
+            ("confirm", "n"),
+            ("choice", "back"),
+            ("choice", "q"),
+        ]
+    )
+    assert session.run() == 0
+    rendered = output.getvalue()
+    assert "How to get your Instagram export" in rendered
+    assert "Accounts Center" in rendered
+    assert "followers and following" in rendered.lower()
+    assert "TUTORIAL.md" in rendered
 
 
 def test_detected_export_can_be_bypassed_for_a_typed_path() -> None:

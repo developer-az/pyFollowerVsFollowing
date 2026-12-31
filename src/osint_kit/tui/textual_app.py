@@ -45,6 +45,7 @@ from osint_kit.core.models import Report
 from osint_kit.core.plugin import Plugin, PluginContext
 from osint_kit.core.registry import load_plugins
 from osint_kit.report import write_report
+from osint_kit.report.table import social_summary
 from osint_kit.tui.copy import field_copy, group_copy, tagline
 from osint_kit.tui.detect import ExportCandidate, find_exports
 from osint_kit.tui.fields import Answer, Field, iter_fields
@@ -271,6 +272,11 @@ CollapsibleTitle:hover {
     color: #476788;
 }
 
+#headline {
+    margin: 1 2 0 2;
+    color: $foreground;
+}
+
 #findings {
     height: 1fr;
     margin: 1 2;
@@ -462,7 +468,12 @@ class PluginListScreen(Screen[None]):
         yield Static("What do you want to do?", classes="section")
         yield OptionList(
             *[
-                Option(f"{index}. {plugin.name}  -  {tagline(plugin.name)}", id=plugin.name)
+                Option(
+                    f"{index}. {plugin.name}  -  "
+                    + ("start here. " if index == 1 and plugin.name == "social_diff" else "")
+                    + tagline(plugin.name),
+                    id=plugin.name,
+                )
                 for index, plugin in enumerate(shell.ordered, start=1)
             ],
             id="plugins",
@@ -520,6 +531,14 @@ class PluginFormScreen(Screen[None]):
             yield Static(self.plugin.name, id="plugin-title")
             yield Static(tagline(self.plugin.name), classes="hint")
             yield Static(self.plugin.summary, classes="hint")
+            if self.plugin.name == "social_diff" and not app_of(self).exports:
+                yield Static(
+                    "No export found yet. To get one, open Instagram > Accounts Center > "
+                    "Your information and permissions > Export your information > Create "
+                    "export. Pick only 'Followers and following', then download the ZIP "
+                    "and leave it in Downloads. Browse... accepts the .zip directly.",
+                    classes="hint",
+                )
         with VerticalScroll(id="form"):
             seen: set[str] = set()
             for field in primary:
@@ -860,6 +879,8 @@ class ResultScreen(Screen[None]):
         yield Header()
         with Vertical(id="hero"):
             yield Static(f"{self.plugin.name} result", id="plugin-title")
+            if self.plugin.name == "social_diff" and "non_followers" in self.report.stats:
+                yield Static(social_summary(self.report), id="headline")
             yield Static(_summary(self.report, self.elapsed), id="summary")
         yield DataTable(id="findings", cursor_type="row", zebra_stripes=True)
         with Horizontal(id="actions"):
