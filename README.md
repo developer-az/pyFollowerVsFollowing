@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Python 3.11 and 3.12" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-0b3558">
-  <img alt="298 tests passing" src="https://img.shields.io/badge/tests-298%20passing-0b3558">
+  <img alt="299 tests passing" src="https://img.shields.io/badge/tests-299%20passing-0b3558">
   <img alt="90% coverage" src="https://img.shields.io/badge/coverage-90%25-0b3558">
   <img alt="mypy strict" src="https://img.shields.io/badge/mypy-strict-0b3558">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-006bff">
