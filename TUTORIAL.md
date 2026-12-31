@@ -93,16 +93,17 @@ Pick **one** of A, B, or C. A is the shortest if you're comfortable installing
 2. Install osint-kit:
 
    ```bash
-   uv tool install "osint-kit[tui]"
+   uv tool install "passive-osint-kit[tui]"
    ```
 
-   That one-liner works once the package is published to PyPI. If uv replies
+   The PyPI package is called `passive-osint-kit`; the command it installs is
+   `osint-kit`. That one-liner works once the package is published to PyPI. If uv replies
    that it can't find `osint-kit` (the PyPI release hasn't happened yet),
    install straight from GitHub instead — this needs
    [git](https://git-scm.com/downloads):
 
    ```bash
-   uv tool install "osint-kit[tui] @ git+https://github.com/developer-az/pyFollowerVsFollowing.git"
+   uv tool install "passive-osint-kit[tui] @ git+https://github.com/developer-az/pyFollowerVsFollowing.git"
    ```
 
    If git is missing: on macOS run `xcode-select --install`, on Windows install
