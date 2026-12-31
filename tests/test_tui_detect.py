@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import zipfile
 from pathlib import Path
 
 from osint_kit.tui.detect import ExportCandidate, default_roots, find_exports
@@ -75,3 +77,58 @@ def test_export_candidate_label(tmp_path: Path) -> None:
 def test_default_roots_are_existing_directories(tmp_path: Path) -> None:
     roots = default_roots(home=tmp_path, cwd=tmp_path)
     assert roots == [] or all(root.is_dir() for root in roots)
+
+
+def make_zip_export(archive: Path, entries: dict[str, str] | None = None) -> Path:
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    files = entries or {
+        "followers_and_following/followers_1.html": "<html></html>",
+        "followers_and_following/following.html": "<html></html>",
+    }
+    with zipfile.ZipFile(archive, "w") as zf:
+        for name, text in files.items():
+            zf.writestr(name, text)
+    return archive
+
+
+def test_finds_zip_export(tmp_path: Path) -> None:
+    archive = make_zip_export(tmp_path / "instagram-export.zip")
+    found = find_exports([tmp_path])
+    assert len(found) == 1
+    assert found[0].folder == archive
+    assert found[0].followers == (archive,)
+    assert found[0].following == archive
+    assert found[0].label == "instagram-export.zip"
+
+
+def test_ignores_zip_without_a_pair_or_corrupt_or_hidden(tmp_path: Path) -> None:
+    make_zip_export(tmp_path / "half.zip", {"followers_1.html": "<html></html>"})
+    make_zip_export(tmp_path / "other.zip", {"README.txt": "hi"})
+    make_zip_export(tmp_path / ".hidden.zip")
+    (tmp_path / "broken.zip").write_bytes(b"not a zip")
+    assert find_exports([tmp_path]) == []
+
+
+def test_ignores_macosx_entries_inside_zip(tmp_path: Path) -> None:
+    archive = make_zip_export(
+        tmp_path / "export.zip",
+        {
+            "followers_and_following/followers_1.html": "<html></html>",
+            "followers_and_following/following.html": "<html></html>",
+            "__MACOSX/followers_and_following/._followers_1.html": "junk",
+            "__MACOSX/followers_and_following/._following.html": "junk",
+            "followers_and_following/._following.html": "junk",
+        },
+    )
+    found = find_exports([tmp_path])
+    assert [candidate.folder for candidate in found] == [archive]
+
+
+def test_newest_export_comes_first(tmp_path: Path) -> None:
+    older = make_export(tmp_path / "older")
+    newer = make_zip_export(tmp_path / "newer.zip")
+    for path in (older / "following.html", older / "followers_1.html"):
+        os.utime(path, (1_000_000, 1_000_000))
+    os.utime(newer, (2_000_000, 2_000_000))
+    found = find_exports([tmp_path])
+    assert [candidate.folder for candidate in found] == [newer, older]

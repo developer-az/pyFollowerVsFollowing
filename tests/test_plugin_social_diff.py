@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import string
+import zipfile
 from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from osint_kit.core import exports as exports_module
 from osint_kit.core.errors import ExportFormatError, InputError
+from osint_kit.core.models import Report
+from osint_kit.core.plugin import PluginContext
 from osint_kit.plugins.social_diff import (
     AccountSet,
+    SocialDiffPlugin,
     canonicalise,
     compare,
     expand_export_paths,
@@ -171,6 +177,134 @@ def test_snapshot_identical_sets() -> None:
     delta = snapshot_delta(account_set, account_set)
     assert delta.new_followers == ()
     assert delta.lost_followers == ()
+
+
+def make_zip(path: Path, files: dict[str, str]) -> Path:
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, text in files.items():
+            zf.writestr(name, text)
+    return path
+
+
+def run_social_diff(*args: str) -> Report:
+    plugin = SocialDiffPlugin()
+    parser = argparse.ArgumentParser(prog="social_diff")
+    plugin.configure_parser(parser)
+    return plugin.run(parser.parse_args(list(args)), PluginContext())
+
+
+def test_load_from_zip_archive(fixtures: Path, tmp_path: Path) -> None:
+    followers = (fixtures / "instagram_html" / "followers_1.html").read_text(encoding="utf-8")
+    following = (fixtures / "instagram_html" / "following.html").read_text(encoding="utf-8")
+    archive = make_zip(
+        tmp_path / "export.zip",
+        {
+            "followers_and_following/followers_1.html": followers,
+            "followers_and_following/following.html": following,
+            "__MACOSX/followers_and_following/._followers_1.html": "junk",
+            "followers_and_following/._following.html": "junk",
+        },
+    )
+    loaded_followers = load_account_set([archive], label="followers")
+    loaded_following = load_account_set([archive], label="following")
+    assert loaded_followers.usernames == frozenset({"alice", "bob", "carol"})
+    assert loaded_following.usernames == frozenset({"alice", "bob", "dave", "frank"})
+    assert loaded_followers.sources == (f"{archive}!followers_and_following/followers_1.html",)
+
+
+def test_zip_ignores_traversal_and_hidden_entries(tmp_path: Path) -> None:
+    archive = make_zip(
+        tmp_path / "export.zip",
+        {
+            "../followers_1.html": '<a href="https://www.instagram.com/evil">evil</a>',
+            "/abs/followers_2.html": '<a href="https://www.instagram.com/abs">abs</a>',
+            ".hidden/followers_3.html": '<a href="https://www.instagram.com/hidden">hidden</a>',
+            "followers_and_following/followers_4.html": (
+                '<html><body><a href="https://www.instagram.com/alice">alice</a></body></html>'
+            ),
+        },
+    )
+    loaded = load_account_set([archive], label="followers")
+    assert loaded.usernames == frozenset({"alice"})
+    assert not (tmp_path / "followers_1.html").exists()
+
+
+def test_zip_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bad = tmp_path / "bad.zip"
+    bad.write_bytes(b"not a zip")
+    with pytest.raises(InputError, match="could not read zip archive"):
+        load_account_set([bad], label="followers")
+
+    empty = make_zip(tmp_path / "empty.zip", {"notes.txt": "hi"})
+    with pytest.raises(InputError, match="no followers export files"):
+        load_account_set([empty], label="followers")
+
+    page = "<html>" + "x" * 100 + "</html>"
+    big = make_zip(tmp_path / "big.zip", {"followers_1.html": page})
+    monkeypatch.setattr(exports_module, "MAX_ZIP_ENTRY_BYTES", 10)
+    with pytest.raises(InputError, match="larger than"):
+        load_account_set([big], label="followers")
+
+    monkeypatch.setattr(exports_module, "MAX_ZIP_ENTRY_BYTES", 64 * 1024 * 1024)
+    monkeypatch.setattr(exports_module, "MAX_ZIP_TOTAL_BYTES", 5)
+    two = make_zip(
+        tmp_path / "two.zip",
+        {"followers_1.html": page, "followers_2.html": page},
+    )
+    with pytest.raises(InputError, match="in total"):
+        load_account_set([two], label="followers")
+
+
+def test_only_filters_categories(fixtures: Path) -> None:
+    html = fixtures / "instagram_html"
+    common = (
+        "--followers",
+        str(html / "followers_1.html"),
+        "--following",
+        str(html / "following.html"),
+    )
+    mutuals = run_social_diff(*common, "--only", "mutuals")
+    assert {finding.category for finding in mutuals.findings} == {"mutual"}
+    assert mutuals.stats["non_followers"] == 2
+    assert mutuals.stats["fans"] == 1
+
+    fans = run_social_diff(*common, "--only", "fans")
+    assert {finding.category for finding in fans.findings} == {"fan"}
+
+    delta = run_social_diff(
+        *common,
+        "--previous",
+        str(html / "previous"),
+        "--only",
+        "new_followers",
+    )
+    assert {finding.category for finding in delta.findings} == {"new_follower"}
+
+    full = run_social_diff(*common, "--previous", str(html / "previous"))
+    assert {finding.category for finding in full.findings} == {
+        "non_follower",
+        "fan",
+        "new_follower",
+        "lost_follower",
+    }
+
+
+def test_non_follower_keeps_following_export_spelling(tmp_path: Path) -> None:
+    followers_file = tmp_path / "followers_1.html"
+    followers_file.write_text(
+        '<html><body><a href="https://www.instagram.com/alice">alice</a></body></html>',
+        encoding="utf-8",
+    )
+    following_file = tmp_path / "following.html"
+    following_file.write_text(
+        "<html><body>"
+        '<a href="https://www.instagram.com/alice">alice</a>'
+        '<a href="https://www.instagram.com/DaveD">DaveD</a>'
+        "</body></html>",
+        encoding="utf-8",
+    )
+    report = run_social_diff("--followers", str(followers_file), "--following", str(following_file))
+    assert [finding.subject for finding in report.findings] == ["DaveD"]
 
 
 def test_legacy_shim_still_works(fixtures: Path, capsys: pytest.CaptureFixture[str]) -> None:

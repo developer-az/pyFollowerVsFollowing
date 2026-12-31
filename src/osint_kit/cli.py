@@ -19,10 +19,22 @@ from rich.console import Console
 
 from osint_kit import __version__
 from osint_kit.core.errors import OsintKitError, UsageError
+from osint_kit.core.exports import ExportCandidate, find_exports
 from osint_kit.core.models import Report, Severity
 from osint_kit.core.plugin import Plugin, PluginContext
 from osint_kit.core.registry import by_name, load_plugins
+from osint_kit.plugins.social_diff import ONLY_CHOICES
 from osint_kit.report import FORMATS, write_report
+
+_ME_NO_EXPORT = (
+    "No Instagram export found in this folder, Downloads, or Desktop.\n"
+    "  1. In Instagram, open Accounts Center > Your information and permissions >\n"
+    "     Export your information > Create export.\n"
+    "  2. Pick only 'Followers and following' (HTML or JSON is fine).\n"
+    "  3. When Instagram says it is ready, download the ZIP to Downloads.\n"
+    "  4. Run: osint-kit me\n"
+    "Or point at an existing export: osint-kit me --path PATH"
+)
 
 
 def _add_common_options(parser: argparse.ArgumentParser) -> None:
@@ -97,6 +109,29 @@ def build_parser(plugins: Mapping[str, Plugin]) -> argparse.ArgumentParser:
     )
     _add_common_options(list_parser)
 
+    me_parser = subparsers.add_parser(
+        "me",
+        help="who follows you back? reads your latest Instagram export, found for you",
+        description=(
+            "Compare your Instagram followers and following from the newest export "
+            "found in this folder, Downloads, or Desktop. If an older export is there "
+            "too, gained and lost followers are included."
+        ),
+    )
+    _add_common_options(me_parser)
+    me_parser.add_argument(
+        "--path",
+        type=Path,
+        metavar="PATH",
+        help="an export .zip or folder to read instead of searching for one",
+    )
+    me_parser.add_argument(
+        "--only",
+        nargs="+",
+        choices=ONLY_CHOICES,
+        help="show only these lists (default: non-followers, fans, and changes from an older export)",
+    )
+
     tui_parser = subparsers.add_parser(
         "tui",
         help="interactive menu (the same thing as running with no command)",
@@ -150,6 +185,37 @@ def list_report(plugins: Mapping[str, Plugin]) -> Report:
     return report
 
 
+def resolve_me_export(
+    path: Path | None, exports: Sequence[ExportCandidate]
+) -> tuple[Path, Path | None]:
+    """Pick the export to read and, when a second one is on disk, the older snapshot."""
+    if path is not None:
+        if not path.exists():
+            raise UsageError(f"export path does not exist: {path}")
+        return path, None
+    if not exports:
+        raise UsageError(_ME_NO_EXPORT)
+    previous = exports[1].folder if len(exports) > 1 else None
+    return exports[0].folder, previous
+
+
+def _me_report(
+    options: argparse.Namespace, plugins: Mapping[str, Plugin], ctx: PluginContext
+) -> Report:
+    plugin = plugins.get("social_diff")
+    if plugin is None:
+        raise UsageError("social_diff plugin is not installed")
+    export, previous = resolve_me_export(options.path, find_exports())
+    plugin_options = argparse.Namespace(
+        followers=[export],
+        following=[export],
+        previous=[previous] if previous is not None else None,
+        include_mutuals=False,
+        only=options.only,
+    )
+    return plugin.run(plugin_options, ctx)
+
+
 def _context_from_options(options: argparse.Namespace, *, stderr: TextIO) -> PluginContext:
     return PluginContext(
         offline=options.offline,
@@ -196,7 +262,9 @@ def main(
         )
     ctx = context if context is not None else _context_from_options(options, stderr=err)
     try:
-        if options.command == "list":
+        if options.command == "me":
+            report = _me_report(options, registry, ctx)
+        elif options.command == "list":
             report = list_report(registry)
         else:
             plugin = registry.get(options.command)

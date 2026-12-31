@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import zipfile
 from io import StringIO
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ import pytest
 
 from osint_kit import cli
 from osint_kit.core import registry
+from osint_kit.core.exports import ExportCandidate
 from osint_kit.core.models import Report
 from osint_kit.core.plugin import BasePlugin, Plugin, PluginContext
 from osint_kit.core.registry import by_name, load_plugins
@@ -206,3 +208,89 @@ def test_network_notice_printed_once() -> None:
     context.announce_network()
     assert stderr.getvalue().count("read-only requests") == 1
     context.close()
+
+
+def export_zip(tmp_path: Path, fixtures: Path) -> Path:
+    followers = (fixtures / "instagram_html" / "followers_1.html").read_text(encoding="utf-8")
+    following = (fixtures / "instagram_html" / "following.html").read_text(encoding="utf-8")
+    archive = tmp_path / "instagram-export.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("followers_and_following/followers_1.html", followers)
+        zf.writestr("followers_and_following/following.html", following)
+    return archive
+
+
+def test_cli_me_reads_a_zip_directly(fixtures: Path, tmp_path: Path) -> None:
+    archive = export_zip(tmp_path, fixtures)
+    stdout = StringIO()
+    code = cli.main(
+        ["me", "--path", str(archive), "--only", "non_followers", "--format", "json"],
+        plugins=builtin_plugins(),
+        stdout=stdout,
+    )
+    assert code == 0
+    payload = json.loads(stdout.getvalue())
+    assert payload["plugin"] == "social_diff"
+    assert {finding["category"] for finding in payload["findings"]} == {"non_follower"}
+    assert {f["subject"] for f in payload["findings"]} == {"dave", "frank"}
+    assert payload["stats"]["followers"] == 3
+
+
+def test_cli_me_uses_newest_export_and_older_as_previous(
+    fixtures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    html = fixtures / "instagram_html"
+    newest = ExportCandidate(
+        folder=html,
+        followers=(html / "followers_1.html", html / "followers_2.html"),
+        following=html / "following.html",
+    )
+    older = ExportCandidate(
+        folder=html / "previous",
+        followers=(html / "previous" / "followers_1.html",),
+        following=html / "previous" / "followers_1.html",
+    )
+    monkeypatch.setattr(cli, "find_exports", lambda: [newest, older])
+    stdout = StringIO()
+    code = cli.main(["me", "--format", "json"], plugins=builtin_plugins(), stdout=stdout)
+    assert code == 0
+    payload = json.loads(stdout.getvalue())
+    categories = {finding["category"] for finding in payload["findings"]}
+    assert {"non_follower", "fan", "new_follower", "lost_follower"} <= categories
+    assert payload["stats"]["followers"] == 4
+    assert payload["metadata"]["previous_sources"]
+
+
+def test_cli_me_table_output(fixtures: Path, tmp_path: Path) -> None:
+    archive = export_zip(tmp_path, fixtures)
+    stdout = StringIO()
+    code = cli.main(["me", "--path", str(archive)], plugins=builtin_plugins(), stdout=stdout)
+    assert code == 0
+    rendered = stdout.getvalue()
+    assert "you follow: 4 · follow you: 3 · mutual: 2" in rendered
+    assert "You follow them, they don't follow you back (2)" in rendered
+    assert "They follow you, you don't follow back (1)" in rendered
+
+
+def test_cli_me_without_an_export_explains_the_steps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli, "find_exports", lambda: [])
+    stderr = StringIO()
+    code = cli.main(["me"], plugins=builtin_plugins(), stderr=stderr)
+    assert code == 2
+    message = stderr.getvalue()
+    assert "No Instagram export found" in message
+    assert "Accounts Center" in message
+    assert "osint-kit me --path PATH" in message
+
+
+def test_cli_me_missing_path_is_an_error() -> None:
+    stderr = StringIO()
+    code = cli.main(
+        ["me", "--path", "no-such-export.zip"],
+        plugins=builtin_plugins(),
+        stderr=stderr,
+    )
+    assert code == 2
+    assert "does not exist" in stderr.getvalue()

@@ -23,10 +23,19 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from osint_kit.core.errors import ExportFormatError, InputError
+from osint_kit.core.exports import read_zip_exports
 from osint_kit.core.models import Report, Severity
 from osint_kit.core.plugin import BasePlugin, PluginContext
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+
+ONLY_CHOICES = (
+    "non_followers",
+    "fans",
+    "mutuals",
+    "new_followers",
+    "lost_followers",
+)
 
 # Paths on instagram.com that are not profiles.
 RESERVED_PATHS = frozenset(
@@ -322,10 +331,16 @@ def load_account_set(paths: Sequence[Path], *, label: str) -> AccountSet:
     records: list[FollowRecord] = []
     sources: list[str] = []
     for path in files:
+        if path.suffix.lower() == ".zip":
+            for entry_name, text in read_zip_exports(path, label=label):
+                source = f"{path}!{entry_name}"
+                records.extend(parse_export(text, source=source))
+                sources.append(source)
+            continue
         parsed = parse_export(read_export_text(path), source=str(path))
         records.extend(parsed)
         sources.append(str(path))
-    if not files:
+    if not sources:
         raise InputError(f"no {label} export files found in: {', '.join(str(p) for p in paths)}")
     return build_account_set(label, records, sources=sources)
 
@@ -335,10 +350,8 @@ def expand_export_paths(paths: Sequence[Path], *, label: str) -> tuple[Path, ...
     found: list[Path] = []
     for path in paths:
         if path.is_dir():
-            for suffix in ("html", "json"):
-                found.extend(sorted(path.glob(f"{label}*.{suffix}")))
-            if label == "following":
-                found.extend(sorted(path.glob("following.json")))
+            for pattern in (f"{label}*.html", f"{label}*.json"):
+                found.extend(sorted(path.glob(pattern)))
         elif path.exists():
             found.append(path)
         else:
@@ -443,11 +456,25 @@ class SocialDiffPlugin(BasePlugin):
             action="store_true",
             help="emit a finding for every mutual follow (noisy on large accounts)",
         )
+        parser.add_argument(
+            "--only",
+            nargs="+",
+            choices=ONLY_CHOICES,
+            default=None,
+            help=(
+                "emit only these lists (default: non-followers, fans, and any "
+                "changes from --previous)"
+            ),
+        )
 
     def run(self, options: argparse.Namespace, ctx: PluginContext) -> Report:
         followers = load_account_set(options.followers, label="followers")
         following = load_account_set(options.following, label="following")
         comparison = compare(followers, following)
+        only: set[str] | None = set(options.only) if options.only else None
+
+        def selected(*categories: str) -> bool:
+            return only is None or any(category in only for category in categories)
 
         report = Report(
             plugin=self.name,
@@ -467,25 +494,27 @@ class SocialDiffPlugin(BasePlugin):
             }
         )
 
-        for name in comparison.non_followers:
-            display = followers.display(name)
-            report.add(
-                category="non_follower",
-                subject=display,
-                summary="You follow this account but it does not follow you back.",
-                severity=Severity.INFO,
-                details={"username": display},
-            )
-        for name in comparison.fans:
-            display = followers.display(name)
-            report.add(
-                category="fan",
-                subject=display,
-                summary="This account follows you and you do not follow it back.",
-                severity=Severity.INFO,
-                details={"username": display},
-            )
-        if options.include_mutuals:
+        if selected("non_followers"):
+            for name in comparison.non_followers:
+                display = following.display(name)
+                report.add(
+                    category="non_follower",
+                    subject=display,
+                    summary="You follow this account but it does not follow you back.",
+                    severity=Severity.INFO,
+                    details={"username": display},
+                )
+        if selected("fans"):
+            for name in comparison.fans:
+                display = followers.display(name)
+                report.add(
+                    category="fan",
+                    subject=display,
+                    summary="This account follows you and you do not follow it back.",
+                    severity=Severity.INFO,
+                    details={"username": display},
+                )
+        if options.include_mutuals or (only is not None and "mutuals" in only):
             for name in comparison.mutuals:
                 display = followers.display(name)
                 report.add(
@@ -501,21 +530,23 @@ class SocialDiffPlugin(BasePlugin):
             report.stats["new_followers"] = len(delta.new_followers)
             report.stats["lost_followers"] = len(delta.lost_followers)
             report.metadata["previous_sources"] = list(previous.sources)
-            for name in delta.new_followers:
-                display = followers.display(name)
-                report.add(
-                    category="new_follower",
-                    subject=display,
-                    summary="New follower since the previous snapshot.",
-                    details={"username": display},
-                )
-            for name in delta.lost_followers:
-                display = previous.display(name)
-                report.add(
-                    category="lost_follower",
-                    subject=display,
-                    summary="Follower present in the previous snapshot, gone now.",
-                    details={"username": display},
-                )
+            if selected("new_followers"):
+                for name in delta.new_followers:
+                    display = followers.display(name)
+                    report.add(
+                        category="new_follower",
+                        subject=display,
+                        summary="New follower since the previous snapshot.",
+                        details={"username": display},
+                    )
+            if selected("lost_followers"):
+                for name in delta.lost_followers:
+                    display = previous.display(name)
+                    report.add(
+                        category="lost_follower",
+                        subject=display,
+                        summary="Follower present in the previous snapshot, gone now.",
+                        details={"username": display},
+                    )
 
         return report
