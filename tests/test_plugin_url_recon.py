@@ -155,6 +155,11 @@ def test_unsupported_redirect_scheme(context_factory: Any) -> None:
     assert not any(f.category == "final" for f in report.findings)
 
 
+def test_tls_context_loads_trusted_roots() -> None:
+    context = url_recon._tls_context()
+    assert context.cert_store_stats()["x509_ca"] > 0
+
+
 def test_negative_max_hops_rejected(context_factory: Any) -> None:
     with pytest.raises(UsageError, match="max-hops"):
         UrlReconPlugin().run(options("https://example.com", max_hops=-1), context_factory())

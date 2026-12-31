@@ -65,9 +65,23 @@ def _common_name(entries: object) -> str:
     return ""
 
 
+def _tls_context() -> ssl.SSLContext:
+    """System trust store plus certifi's bundle, which is fresher on some Pythons."""
+    context = ssl.create_default_context()
+    try:
+        import certifi
+    except ImportError:  # pragma: no cover - httpx depends on certifi in practice
+        return context
+    try:
+        context.load_verify_locations(cafile=certifi.where())
+    except (OSError, ssl.SSLError):  # pragma: no cover - unreadable bundle keeps system CAs
+        return context
+    return context
+
+
 def fetch_tls_certificate(host: str, port: int = 443, *, timeout: float = 15.0) -> TlsCertificate:
     """Open a TLS connection and read the peer certificate's expiry and names."""
-    context = ssl.create_default_context()
+    context = _tls_context()
     with (
         socket.create_connection((host, port), timeout=timeout) as sock,
         context.wrap_socket(sock, server_hostname=host) as tls,
