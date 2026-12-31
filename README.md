@@ -162,7 +162,7 @@ that can draw a box.
 
 ### Full-screen app
 
-With `textual` installed (`pip install "osint-kit[tui]"`) and a real terminal,
+With `textual` installed (`pip install "passive-osint-kit[tui]"`) and a real terminal,
 `osint-kit` opens the app. The form is real widgets: text inputs, dropdowns for
 fixed choices, checkboxes for flags, and an **Advanced options** panel that stays
 collapsed until you want it. Results land in a table you can scroll, and the
