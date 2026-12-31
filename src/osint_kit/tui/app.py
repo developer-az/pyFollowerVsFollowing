@@ -22,6 +22,7 @@ from osint_kit import __version__
 from osint_kit.core.errors import OsintKitError
 from osint_kit.core.models import Report
 from osint_kit.core.plugin import Plugin, PluginContext
+from osint_kit.guide import TUTORIAL_URL, numbered_steps
 from osint_kit.report import render_table, write_report
 from osint_kit.tui.copy import FieldCopy, field_copy, group_copy, tagline
 from osint_kit.tui.detect import ExportCandidate
@@ -144,6 +145,15 @@ class TuiApp:
                 border_style="cyan",
             )
         )
+        if plugin.name == "social_diff" and not self.exports:
+            self.console.print(
+                Panel(
+                    numbered_steps()
+                    + f"\n\n[dim]No export found yet. Full walkthrough: {TUTORIAL_URL}[/dim]",
+                    title="How to get your Instagram export",
+                    border_style="cyan",
+                )
+            )
         if not self._network_ok(plugin):
             return None
         parser = self._parser(plugin)

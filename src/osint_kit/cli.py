@@ -23,18 +23,9 @@ from osint_kit.core.exports import ExportCandidate, find_exports
 from osint_kit.core.models import Report, Severity
 from osint_kit.core.plugin import Plugin, PluginContext
 from osint_kit.core.registry import by_name, load_plugins
+from osint_kit.guide import no_export_message
 from osint_kit.plugins.social_diff import ONLY_CHOICES
 from osint_kit.report import FORMATS, write_report
-
-_ME_NO_EXPORT = (
-    "No Instagram export found in this folder, Downloads, or Desktop.\n"
-    "  1. In Instagram, open Accounts Center > Your information and permissions >\n"
-    "     Export your information > Create export.\n"
-    "  2. Pick only 'Followers and following' (HTML or JSON is fine).\n"
-    "  3. When Instagram says it is ready, download the ZIP to Downloads.\n"
-    "  4. Run: osint-kit me\n"
-    "Or point at an existing export: osint-kit me --path PATH"
-)
 
 
 def _add_common_options(parser: argparse.ArgumentParser) -> None:
@@ -194,7 +185,7 @@ def resolve_me_export(
             raise UsageError(f"export path does not exist: {path}")
         return path, None
     if not exports:
-        raise UsageError(_ME_NO_EXPORT)
+        raise UsageError(no_export_message())
     previous = exports[1].folder if len(exports) > 1 else None
     return exports[0].folder, previous
 

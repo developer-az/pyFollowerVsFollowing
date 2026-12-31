@@ -20,10 +20,10 @@ _SOCIAL_SECTIONS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _render_social_diff(report: Report, *, width: int) -> str:
-    """Lead with the counts, then one section per relationship."""
+def social_summary(report: Report) -> str:
+    """The one-line count headline for a social_diff report."""
     stats = report.stats
-    summary = " · ".join(
+    return " · ".join(
         (
             f"you follow: {stats.get('following', 0)}",
             f"follow you: {stats.get('followers', 0)}",
@@ -32,6 +32,11 @@ def _render_social_diff(report: Report, *, width: int) -> str:
             f"you don't follow back: {stats.get('fans', 0)}",
         )
     )
+
+
+def _render_social_diff(report: Report, *, width: int) -> str:
+    """Lead with the counts, then one section per relationship."""
+    summary = social_summary(report)
     buffer = io.StringIO()
     console = Console(
         file=buffer,

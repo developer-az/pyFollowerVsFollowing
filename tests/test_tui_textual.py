@@ -79,6 +79,20 @@ def test_list_shows_every_plugin() -> None:
         assert isinstance(screen, PluginListScreen)
         options = screen.query_one("#plugins", OptionList)
         assert options.option_count == len(load_plugins())
+        first = options.get_option_at_index(0)
+        assert first.id == "social_diff"
+        assert "start here" in str(first.prompt)
+
+    scenario(body)
+
+
+def test_social_diff_form_without_export_explains_the_steps() -> None:
+    async def body(app: OsintKitApp, pilot: Pilot[None]) -> None:
+        form = await open_social_diff(app, pilot)
+        hints = "\n".join(str(static.render()) for static in form.query(".hint"))
+        assert "Accounts Center" in hints
+        assert "Followers and following" in hints
+        assert ".zip" in hints
 
     scenario(body)
 
@@ -112,6 +126,9 @@ def test_running_social_diff_shows_results() -> None:
         assert isinstance(result, ResultScreen)
         table = result.query_one("#findings")
         assert table.row_count == 4  # type: ignore[attr-defined]
+        headline = str(result.query_one("#headline", Static).render())
+        assert "don't follow you back: 2" in headline
+        assert "you don't follow back: 2" in headline
 
     scenario(body)
 

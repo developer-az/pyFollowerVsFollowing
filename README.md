@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Python 3.11 and 3.12" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-0b3558">
-  <img alt="268 tests passing" src="https://img.shields.io/badge/tests-268%20passing-0b3558">
+  <img alt="271 tests passing" src="https://img.shields.io/badge/tests-271%20passing-0b3558">
   <img alt="90% coverage" src="https://img.shields.io/badge/coverage-90%25-0b3558">
   <img alt="mypy strict" src="https://img.shields.io/badge/mypy-strict-0b3558">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-006bff">
@@ -19,6 +19,7 @@
 </p>
 
 <p align="center">
+  <a href="TUTORIAL.md">Tutorial</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#interactive-mode">Interactive mode</a> ·
@@ -41,16 +42,6 @@ you remembered the file names.
 you can drive without memorising a single flag. The promise is the same as day
 one: **it reads the data you gave it, and nothing else.**
 
-```bash
-osint-kit me                                # who follows you back? finds your export
-osint-kit                                   # asks, then runs
-osint-kit social_diff --followers ... --following ...   # or skip the questions
-```
-
-No flags, no arguments, no memorised paths. It asks what you want to do, builds
-a form from the plugin you picked, runs it, and shows a table you can save —
-while the same plugin stays reachable from a script with the flags below.
-
 ### What's inside
 
 | | |
@@ -69,33 +60,20 @@ app.
 
 ## Quick start
 
-```bash
-git clone https://github.com/developer-az/pyFollowerVsFollowing.git
-cd pyFollowerVsFollowing
-python -m venv .venv
-source .venv/bin/activate           # Windows: .venv\Scripts\activate
-pip install -e ".[dev,tui]"         # tools + full-screen app
-```
+**Just want to see who doesn't follow you back?**
+**[Follow TUTORIAL.md](TUTORIAL.md)** — a literal click-by-click walkthrough from
+requesting your Instagram export to reading your two lists.
 
-Then run it with no arguments:
-
-```bash
-osint-kit                           # the app in the screenshot above
-osint-kit list                      # what is installed, and what uses the network
-```
-
-The console script is `osint-kit`; `python -m osint_kit` is equivalent.
-
-**The original use case.** Request your Instagram data export (HTML or JSON),
-download it, and let the tool find it. `osint-kit me` reads the newest export
-(folder or `.zip`) in the current folder, `Downloads`, or `Desktop` — no
-unzipping and no paths to type. If an older export is there too, gained and
-lost followers are included automatically:
+If you already have your Instagram export (the `.zip` or a folder), it's one
+command:
 
 ```bash
 osint-kit me
-osint-kit me --path path/to/instagram-export.zip --only non_followers
 ```
+
+It finds the newest export in the current folder, `Downloads`, or `Desktop` —
+no unzipping, no paths, no flags. If an older export is there too, gained and
+lost followers are included automatically:
 
 ```
 osint-kit - social_diff
@@ -110,8 +88,8 @@ They follow you, you don't follow back (2)
   erin
 ```
 
-The same analysis stays reachable with explicit flags (folders and `.zip`
-archives both work):
+The same analysis stays reachable with explicit flags (files, folders, and
+`.zip` archives all work):
 
 ```bash
 osint-kit social_diff \
@@ -120,7 +98,7 @@ osint-kit social_diff \
   --format table
 ```
 
-The legacy entry point still works for the original tutorial. It reads
+The legacy entry point still works for the original video. It reads
 `followers_1.html` and `following.html` from the current directory:
 
 ```bash
@@ -132,6 +110,24 @@ python followerfollowing.py
 > `instagram-*.zip` outside the synthetic test fixtures. If you ever committed
 > one, purge it from history — see [Privacy](#privacy).
 
+### Working on osint-kit / full reference
+
+```bash
+git clone https://github.com/developer-az/pyFollowerVsFollowing.git
+cd pyFollowerVsFollowing
+python -m venv .venv
+source .venv/bin/activate           # Windows: .venv\Scripts\activate
+pip install -e ".[dev,tui]"         # tools + full-screen app
+```
+
+```bash
+osint-kit                           # interactive app, no arguments needed
+osint-kit list                      # what is installed, and what uses the network
+```
+
+The console script is `osint-kit`; `python -m osint_kit` is equivalent. Install
+for normal use (no git clone) is covered in [TUTORIAL.md](TUTORIAL.md#step-3--install-osint-kit-once).
+
 ---
 
 ## Screenshots
@@ -142,12 +138,12 @@ number keys move; the footer always shows the keys that work where you are.
 | Fill in the form | Pick a file |
 | :---: | :---: |
 | <img src="docs/screenshots/02-fill-in-the-form.png" width="470" alt="A generated form for social_diff with two path fields, each with Browse… and Folder… buttons"> | <img src="docs/screenshots/03-pick-a-file.png" width="470" alt="The in-app file picker listing followers_1.html, following.html and the rest of the export folder"> |
-| Every question comes from the plugin's own argument parser. | **Browse…** opens the system dialog, or this list when tkinter is missing. |
+| Every question comes from the plugin's own argument parser. | **Browse…** opens the system dialog, or this list when tkinter is missing. Both accept the `.zip` export directly. |
 
 | Read the result | Save it |
 | :---: | :---: |
-| <img src="docs/screenshots/04-read-the-result.png" width="470" alt="The results screen: 3 findings in a table with category, subject, severity and summary columns"> | <img src="docs/screenshots/05-save-it.png" width="470" alt="The save dialog: a format dropdown set to Markdown, a timestamped filename, Save and Cancel"> |
-| Findings, severity, and how long it took. | Markdown, JSON, or CSV — with a timestamped name suggested. |
+| <img src="docs/screenshots/04-read-the-result.png" width="470" alt="The results screen: a count headline (you follow, follow you, mutual, don't follow you back, you don't follow back), then 3 findings in a table"> | <img src="docs/screenshots/05-save-it.png" width="470" alt="The save dialog: a format dropdown set to Markdown, a timestamped filename, Save and Cancel"> |
+| Counts first, then findings, severity, and how long it took. | Markdown, JSON, or CSV — with a timestamped name suggested. |
 
 These are generated from the real app, not mock-ups:
 
