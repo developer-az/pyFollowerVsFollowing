@@ -98,7 +98,8 @@ def test_social_diff_reports_and_saves_json(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("fmt", "needle"), [("csv", "category,subject"), ("md", "# osint-kit report")]
+    ("fmt", "needle"),
+    [("csv", "category,subject"), ("md", "# osint-kit report"), ("html", "<!doctype html>")],
 )
 def test_save_other_formats(tmp_path: Path, fmt: str, needle: str) -> None:
     target = tmp_path / f"report.{fmt}"
@@ -217,7 +218,7 @@ def test_advanced_options_and_flag() -> None:
 def test_choice_and_number_fields() -> None:
     session, output = app(
         [
-            ("choice", "6"),
+            ("choice", "7"),
             ("text", str(OUTPUT)),
             ("confirm", "y"),
             ("choice", "auto"),
@@ -244,13 +245,13 @@ def test_number_is_asked_again_when_not_a_number() -> None:
 
 
 def test_network_plugin_is_refused_when_offline() -> None:
-    session, output = app([("choice", "7"), ("choice", "q")], offline=True)
+    session, output = app([("choice", "8"), ("choice", "q")], offline=True)
     assert session.run() == 0
     assert "offline" in output.getvalue().lower()
 
 
 def test_network_plugin_can_be_declined() -> None:
-    session, output = app([("choice", "7"), ("confirm", "n"), ("choice", "q")])
+    session, output = app([("choice", "8"), ("confirm", "n"), ("choice", "q")])
     assert session.run() == 0
     assert "network plugin" not in output.getvalue()
 

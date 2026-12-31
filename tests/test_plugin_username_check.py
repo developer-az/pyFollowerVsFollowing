@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import threading
 from typing import Any
 
 import httpx
@@ -27,12 +28,12 @@ from osint_kit.plugins.username_check import (
 )
 
 
-def test_site_table_is_twenty_three_unique_sites() -> None:
-    assert len(SITES) == 23
-    assert len(SITE_KEYS) == 23
-    assert len(set(SITE_KEYS)) == 23
+def test_site_table_is_twenty_six_unique_sites() -> None:
+    assert len(SITES) == 26
+    assert len(SITE_KEYS) == 26
+    assert len(set(SITE_KEYS)) == 26
     assert all(site.url_template.startswith("https://") for site in SITES)
-    assert {"youtube", "bluesky", "mastodon"} <= set(SITE_KEYS)
+    assert {"youtube", "bluesky", "mastodon", "kaggle", "dribbble", "flickr"} <= set(SITE_KEYS)
 
 
 def test_mastodon_uses_the_lookup_api_not_the_profile_page() -> None:
@@ -89,9 +90,9 @@ def test_blocked_summary_names_the_hosts() -> None:
         for site in sites
     ]
 
-    summary = blocked_summary(blocked, 23)
+    summary = blocked_summary(blocked, 26)
 
-    assert summary.startswith("blocked: 6 of 23 sites refused the request")
+    assert summary.startswith("blocked: 6 of 26 sites refused the request")
     assert sites[0].label in summary
     assert "and 2 more" in summary
     assert "unknown" in summary
@@ -213,6 +214,23 @@ def test_no_robots_opt_out(context_factory: Any) -> None:
     )
     assert report.stats["taken"] == 1
     assert "skipped_robots" not in report.stats
+
+
+def test_sites_are_checked_in_parallel(context_factory: Any) -> None:
+    barrier = threading.Barrier(2, timeout=3)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        barrier.wait()
+        if request.url.host == "github.com":
+            return httpx.Response(200, text="profile")
+        return httpx.Response(404, text="missing")
+
+    report = UsernameCheckPlugin().run(
+        argparse.Namespace(username="octocat", sites=["github", "gitlab"], no_robots=True),
+        context_factory(handler),
+    )
+    assert report.stats["taken"] == 1
+    assert report.stats["available"] == 1
 
 
 def test_plugin_rejects_bad_username(context_factory: Any) -> None:

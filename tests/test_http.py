@@ -48,6 +48,21 @@ def test_get_returns_response_and_user_agent() -> None:
     assert seen[0].headers["user-agent"].startswith("osint-kit/")
 
 
+def test_follow_redirects_can_be_disabled_per_request() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/start":
+            return httpx.Response(302, headers={"Location": "/end"})
+        return httpx.Response(200, text="done")
+
+    with client(handler) as http:
+        manual = http.get("https://example.com/start", follow_redirects=False)
+        assert manual.status_code == 302
+        assert manual.headers["location"] == "/end"
+        followed = http.get("https://example.com/start")
+        assert followed.status_code == 200
+        assert followed.url == "https://example.com/end"
+
+
 def test_get_json_and_errors() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/ok":

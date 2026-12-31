@@ -1,6 +1,6 @@
 """Command-line interface.
 
-``osint-kit <plugin> [plugin args] --format json|csv|md|table --output FILE``
+``osint-kit <plugin> [plugin args] --format json|csv|md|html|table --output FILE``
 and ``osint-kit list``. Errors are human-readable and exit non-zero.
 
 ``osint-kit`` with no command, or ``osint-kit tui``, starts the interactive

@@ -289,6 +289,38 @@ def test_only_filters_categories(fixtures: Path) -> None:
     }
 
 
+def test_json_timestamps_become_since_dates(fixtures: Path) -> None:
+    from datetime import UTC, datetime
+
+    def iso(timestamp: int) -> str:
+        return datetime.fromtimestamp(timestamp, tz=UTC).date().isoformat()
+
+    report = run_social_diff(
+        "--followers",
+        str(fixtures / "instagram_json" / "followers_1.json"),
+        "--following",
+        str(fixtures / "instagram_json" / "following.json"),
+        "--include-mutuals",
+    )
+    since: dict[str, dict[str, str]] = {}
+    for finding in report.findings:
+        since.setdefault(finding.category, {})[finding.subject] = finding.details.get("since", "")
+    assert since["non_follower"] == {"dave": iso(1708800000)}
+    assert since["fan"] == {"bob": iso(1709100000), "carol": iso(1708900000)}
+    assert since["mutual"] == {"alice": iso(1709500000)}
+
+
+def test_html_export_has_no_since_dates(fixtures: Path) -> None:
+    report = run_social_diff(
+        "--followers",
+        str(fixtures / "instagram_html"),
+        "--following",
+        str(fixtures / "instagram_html"),
+    )
+    assert report.findings
+    assert all("since" not in finding.details for finding in report.findings)
+
+
 def test_non_follower_keeps_following_export_spelling(tmp_path: Path) -> None:
     followers_file = tmp_path / "followers_1.html"
     followers_file.write_text(

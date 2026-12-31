@@ -9,7 +9,9 @@ description (:mod:`osint_kit.tui.fields`) and the answer-to-argv path
 from __future__ import annotations
 
 import argparse
+import contextlib
 import time
+import webbrowser
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -21,6 +23,8 @@ from textual.app import App, ComposeResult
 from textual.binding import BindingType
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.query import NoMatches
+from textual.dom import NoScreen
+from textual.events import Mount
 from textual.screen import ModalScreen, Screen
 from textual.theme import Theme
 from textual.widget import Widget
@@ -30,13 +34,14 @@ from textual.widgets import (
     Collapsible,
     DataTable,
     Footer,
-    Header,
     Input,
     Label,
     OptionList,
     Select,
     Static,
 )
+from textual.widgets import Header as TextualHeader
+from textual.widgets._header import HeaderTitle
 from textual.widgets.option_list import Option
 
 from osint_kit import __version__
@@ -62,6 +67,7 @@ SAVE_FORMATS: tuple[tuple[str, str, str], ...] = (
     ("md", "Markdown (.md)", "md"),
     ("json", "JSON (.json)", "json"),
     ("csv", "CSV (.csv)", "csv"),
+    ("html", "HTML (.html)", "html"),
 )
 SKIP = "__none__"
 WIDGET = "field-"
@@ -445,6 +451,25 @@ def _summary(report: Report, elapsed: float) -> str:
 
 
 # ---------------------------------------------------------------------- screens
+
+
+class Header(TextualHeader):
+    """Textual's Header with sync title watchers that tolerate a torn-down screen.
+
+    Textual's own watchers are async coroutines; on slow runners one can run
+    after the HeaderTitle was removed and raise NoMatches as an unraisable
+    exception. Sync callbacks that ignore that case keep screen switches quiet.
+    """
+
+    def _on_mount(self, _: Mount) -> None:
+        def set_title() -> None:
+            with contextlib.suppress(NoMatches, NoScreen):
+                self.query_one(HeaderTitle).update(self.format_title())
+
+        self.watch(self.app, "title", set_title)
+        self.watch(self.app, "sub_title", set_title)
+        self.watch(self.screen, "title", set_title)
+        self.watch(self.screen, "sub_title", set_title)
 
 
 class PluginListScreen(Screen[None]):
@@ -865,6 +890,8 @@ class ResultScreen(Screen[None]):
 
     BINDINGS: ClassVar[list[BindingType]] = [
         ("s", "save", "Save"),
+        ("c", "copy", "Copy list"),
+        ("o", "open", "Open saved"),
         ("r", "again", "Run again"),
         ("escape", "back", "Menu"),
     ]
@@ -874,6 +901,7 @@ class ResultScreen(Screen[None]):
         self.plugin = plugin
         self.report = report
         self.elapsed = elapsed
+        self.saved_path: Path | None = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -910,7 +938,26 @@ class ResultScreen(Screen[None]):
             self.action_back()
 
     def action_save(self) -> None:
-        app_of(self).push_screen(SaveScreen(self.plugin, self.report))
+        app_of(self).push_screen(SaveScreen(self.plugin, self.report), callback=self._saved)
+
+    def _saved(self, path: Path | None) -> None:
+        if path is not None:
+            self.saved_path = path
+
+    def action_copy(self) -> None:
+        lines = [finding.subject for finding in self.report.findings]
+        if not lines:
+            self.notify("Nothing to copy.", severity="warning")
+            return
+        app_of(self).copy_to_clipboard("\n".join(lines))
+        self.notify(f"Copied {len(lines)} line(s) to the clipboard.")
+
+    def action_open(self) -> None:
+        if self.saved_path is None:
+            self.notify("Save the report first (press s).", severity="warning")
+            return
+        if not webbrowser.open(self.saved_path.resolve().as_uri()):
+            self.notify(f"Could not open {self.saved_path}", severity="error")
 
     def action_again(self) -> None:
         self.dismiss()

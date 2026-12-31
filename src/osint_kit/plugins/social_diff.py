@@ -406,6 +406,15 @@ def compare(followers: AccountSet, following: AccountSet) -> Comparison:
     )
 
 
+def follow_timestamps(account_set: AccountSet) -> dict[str, str]:
+    """Map canonical usernames to the ISO date their export timestamp recorded."""
+    return {
+        record.canonical: record.timestamp.date().isoformat()
+        for record in account_set.records
+        if record.timestamp is not None
+    }
+
+
 def snapshot_delta(previous: AccountSet, current: AccountSet) -> SnapshotDelta:
     """Followers gained and lost between two snapshots."""
     new_followers = current.usernames - previous.usernames
@@ -494,6 +503,15 @@ class SocialDiffPlugin(BasePlugin):
             }
         )
 
+        followers_since = follow_timestamps(followers)
+        following_since = follow_timestamps(following)
+
+        def details_for(display: str, since: str | None) -> dict[str, str]:
+            details = {"username": display}
+            if since is not None:
+                details["since"] = since
+            return details
+
         if selected("non_followers"):
             for name in comparison.non_followers:
                 display = following.display(name)
@@ -502,7 +520,7 @@ class SocialDiffPlugin(BasePlugin):
                     subject=display,
                     summary="You follow this account but it does not follow you back.",
                     severity=Severity.INFO,
-                    details={"username": display},
+                    details=details_for(display, following_since.get(name)),
                 )
         if selected("fans"):
             for name in comparison.fans:
@@ -512,7 +530,7 @@ class SocialDiffPlugin(BasePlugin):
                     subject=display,
                     summary="This account follows you and you do not follow it back.",
                     severity=Severity.INFO,
-                    details={"username": display},
+                    details=details_for(display, followers_since.get(name)),
                 )
         if options.include_mutuals or (only is not None and "mutuals" in only):
             for name in comparison.mutuals:
@@ -521,12 +539,13 @@ class SocialDiffPlugin(BasePlugin):
                     category="mutual",
                     subject=display,
                     summary="You and this account follow each other.",
-                    details={"username": display},
+                    details=details_for(display, followers_since.get(name)),
                 )
 
         if options.previous:
             previous = load_account_set(options.previous, label="followers")
             delta = snapshot_delta(previous, followers)
+            previous_since = follow_timestamps(previous)
             report.stats["new_followers"] = len(delta.new_followers)
             report.stats["lost_followers"] = len(delta.lost_followers)
             report.metadata["previous_sources"] = list(previous.sources)
@@ -537,7 +556,7 @@ class SocialDiffPlugin(BasePlugin):
                         category="new_follower",
                         subject=display,
                         summary="New follower since the previous snapshot.",
-                        details={"username": display},
+                        details=details_for(display, followers_since.get(name)),
                     )
             if selected("lost_followers"):
                 for name in delta.lost_followers:
@@ -546,7 +565,7 @@ class SocialDiffPlugin(BasePlugin):
                         category="lost_follower",
                         subject=display,
                         summary="Follower present in the previous snapshot, gone now.",
-                        details={"username": display},
+                        details=details_for(display, previous_since.get(name)),
                     )
 
         return report

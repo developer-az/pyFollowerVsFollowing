@@ -10,10 +10,11 @@ from pathlib import Path
 from typing import TextIO
 
 from osint_kit.core.models import Report
+from osint_kit.report.html import render_html
 from osint_kit.report.markdown import render_markdown
 from osint_kit.report.table import render_table
 
-FORMATS: tuple[str, ...] = ("json", "csv", "md", "table")
+FORMATS: tuple[str, ...] = ("json", "csv", "md", "html", "table")
 
 _CSV_COLUMNS = (
     "plugin",
@@ -80,6 +81,8 @@ def render_report(report: Report, fmt: str) -> str:
         return render_csv(report)
     if fmt == "md":
         return render_markdown(report)
+    if fmt == "html":
+        return render_html(report)
     if fmt == "table":
         return render_table(report)
     raise ValueError(f"unknown format {fmt!r}; choose from {', '.join(FORMATS)}")
@@ -111,6 +114,7 @@ def write_report(
 __all__ = [
     "FORMATS",
     "render_csv",
+    "render_html",
     "render_json",
     "render_markdown",
     "render_report",

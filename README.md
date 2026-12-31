@@ -8,14 +8,14 @@
 <p align="center">
   <a href="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Python 3.11 and 3.12" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-0b3558">
-  <img alt="271 tests passing" src="https://img.shields.io/badge/tests-271%20passing-0b3558">
+  <img alt="299 tests passing" src="https://img.shields.io/badge/tests-299%20passing-0b3558">
   <img alt="90% coverage" src="https://img.shields.io/badge/coverage-90%25-0b3558">
   <img alt="mypy strict" src="https://img.shields.io/badge/mypy-strict-0b3558">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-006bff">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/01-choose-a-tool.png" width="880" alt="osint-kit's full-screen app: an ethics banner, then a numbered list of the eight plugins">
+  <img src="docs/screenshots/01-choose-a-tool.png" width="880" alt="osint-kit's full-screen app: an ethics banner, then a numbered list of the ten plugins">
 </p>
 
 <p align="center">
@@ -38,7 +38,7 @@ It began as 33 lines: read two Instagram export files, print the handles that
 don't follow you back. It worked, but it did one thing, in one way, and only if
 you remembered the file names.
 
-`osint-kit` is that idea grown up — eight tools, four output formats, and an app
+`osint-kit` is that idea grown up — ten tools, five output formats, and an app
 you can drive without memorising a single flag. The promise is the same as day
 one: **it reads the data you gave it, and nothing else.**
 
@@ -49,7 +49,9 @@ one: **it reads the data you gave it, and nothing else.**
 | **Diff your followers** | Who doesn't follow you back, who you don't follow back, and what changed since last month — from *your* Instagram export. |
 | **Check a domain** | DNS, certificate-transparency subdomains, SPF/DMARC, DNSSEC, and registration data. |
 | **Read the metadata** | EXIF from your own photos (and strip it), mail headers, and web/ssh logs. |
-| **Check a handle** | Does `octocat` exist on 23 public sites? One request per site, robots-aware, no login anywhere. |
+| **Check a handle** | Does `octocat` exist on 26 public sites? One request per site, robots-aware, no login anywhere. |
+| **Check a link** | Redirects, security headers, and TLS certificate expiry for one URL. |
+| **Clean documents** | Reads or strips metadata in PDFs and Office files (docx/xlsx/pptx). |
 | **Hash and encode** | SHA-2, BLAKE2, base64/hex, and hash identification. |
 
 Python 3.11+. Standard library first: the only runtime dependencies are `httpx`,
@@ -143,7 +145,7 @@ number keys move; the footer always shows the keys that work where you are.
 | Read the result | Save it |
 | :---: | :---: |
 | <img src="docs/screenshots/04-read-the-result.png" width="470" alt="The results screen: a count headline (you follow, follow you, mutual, don't follow you back, you don't follow back), then 3 findings in a table"> | <img src="docs/screenshots/05-save-it.png" width="470" alt="The save dialog: a format dropdown set to Markdown, a timestamped filename, Save and Cancel"> |
-| Counts first, then findings, severity, and how long it took. | Markdown, JSON, or CSV — with a timestamped name suggested. |
+| Counts first, then findings, severity, and how long it took. | Markdown, JSON, CSV, or HTML — with a timestamped name suggested. |
 
 These are generated from the real app, not mock-ups:
 
@@ -175,10 +177,12 @@ points at.
 
 | Key | Screen | Action |
 | --- | --- | --- |
-| `1`–`8` / arrows / `enter` | plugin list | open a plugin |
+| `1`–`10` / arrows / `enter` | plugin list | open a plugin |
 | `ctrl+r` | form | run it |
 | `esc` | form | back to the list |
-| `s` | results | save (Markdown, JSON, or CSV) |
+| `s` | results | save (Markdown, JSON, CSV, or HTML) |
+| `c` | results | copy the list of subjects/handles to the clipboard |
+| `o` | results | open the report you just saved |
 | `r` | results | fill the form again |
 | `esc` | results | back to the list |
 | `ctrl+p` | anywhere | command palette |
@@ -205,12 +209,12 @@ What do you want to do?
 | social_diff                                                         |
 +---------------------------------------------------------------------+
 Where are your followers?
-The followers_*.html file, or the folder that holds your export.
-> C:\Users\you\Downloads\instagram-export
+The export .zip, the export folder, or a followers_*.html file.
+> C:\Users\you\Downloads\instagram-export.zip
 
 And your following list?
-following.html, or the same export folder.
-> C:\Users\you\Downloads\instagram-export\following.html
+following.html, or the same export .zip or folder.
+> C:\Users\you\Downloads\instagram-export.zip
 
 Compare against an older export?
 Optional. Adds who you gained and who you lost since then.
@@ -230,8 +234,8 @@ Both surfaces work the same way, and both feed the CLI:
 - **Keeps the sharp edges out of the way.** Thresholds, log formats, and limits
   live behind one "advanced options" step; the defaults are the ones the CLI
   uses.
-- **Saves when you want it.** Markdown, JSON, or CSV, with a timestamped
-  filename suggested.
+- **Saves when you want it.** Markdown, JSON, CSV, or a self-contained HTML
+  report, with a timestamped filename suggested.
 
 The questions are generated from each plugin's own argument parser, so every
 plugin has a form, including ones you write yourself. Neither front end is a
@@ -285,13 +289,16 @@ tool.
 | `rdap` | rdap.org, Team Cymru DoH | Yes | Registration data for one domain/IP; no WHOIS scraping behind a form. |
 | `email_headers` | Raw headers you supply | No | Local parsing; body is ignored. Use on your own mail or with consent. |
 | `exif` | Local image bytes | No | Local read; `--strip` writes a sanitised copy. GPS is flagged as medium severity. |
+| `doc_metadata` | Local PDF/Office bytes | No | Local read; `--strip` writes a copy with metadata blanked/removed. |
 | `log_analyzer` | Local access/auth logs | No | Streams your logs; no external lookups, no IP enrichment. |
 | `hashing` | Strings/files you supply | No | Local only. |
-| `username_check` | 23 public profile URLs | Yes | Allowlisted hosts only, robots.txt respected, 1 req/s per host, one handle. Hosts that block the client are reported as one line, never as "available". |
+| `username_check` | 26 public profile URLs | Yes | Allowlisted hosts only, robots.txt respected, parallel across hosts with 1 req/s per host, one handle. Hosts that block the client are reported as one line, never as "available". |
+| `url_recon` | One URL you name | Yes | Read-only GETs to that host only, hop by hop, 1 req/s per host; reports redirects, headers, and TLS expiry. |
 
-Output formats: `--format json|csv|md|table` (default `table`), plus
+Output formats: `--format json|csv|md|html|table` (default `table`), plus
 `--output FILE` to write to disk. JSON is the stable machine format; CSV has
-one row per finding with details JSON-encoded in one cell.
+one row per finding with details JSON-encoded in one cell; HTML is a single
+self-contained file (inline CSS, no scripts, no external requests).
 
 Global options on every plugin command: `--offline`, `--no-cache`,
 `--cache-dir`, `--timeout`, `--retries`, `--rate-limit`.
@@ -313,6 +320,10 @@ Reads your export and reports three kinds of edge:
 - Accepts files, folders, or Instagram's `.zip` archive directly (read in
   memory, never extracted; zips over 64 MiB per entry / 256 MiB total are
   refused).
+- JSON exports carry timestamps: findings include a `since` date in `details`
+  (when you followed them, or when they followed you), and the grouped table
+  shows it as `(since YYYY-MM-DD)`. HTML exports have no dates, so the field is
+  simply omitted.
 
 ### `domain_recon`
 
@@ -357,6 +368,35 @@ Reads GPS, device, lens, serial, and timestamp tags from JPEG and PNG without
 third-party libraries. `--strip` writes a copy with EXIF/XMP/IPTC/comment
 metadata removed, keeping JFIF and colour-profile chunks.
 
+### `doc_metadata`
+
+```bash
+osint-kit doc_metadata report.pdf
+osint-kit doc_metadata report.pdf --strip --dest clean.pdf
+osint-kit doc_metadata deck.pptx --strip --dest cleaned/
+```
+
+Reads the Info dictionary of PDFs and `docProps/core.xml` + `docProps/app.xml`
+inside `.docx`, `.xlsx`, and `.pptx` files (Author, Title, Company, timestamps,
+application). `--strip` writes a copy: PDF values and uncompressed XMP streams
+are blanked in place with spaces so byte offsets and the xref table stay valid;
+Office packages get empty docProps parts written in their place. Files without
+metadata are reported as `no_metadata`.
+
+### `url_recon`
+
+```bash
+osint-kit url_recon example.com
+osint-kit url_recon https://example.com --max-hops 5 --no-tls
+```
+
+Follows HTTP redirects one hop at a time, records the chain, and checks the
+final response for HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options` (or a
+CSP `frame-ancestors` directive), `Referrer-Policy`, and `Permissions-Policy`.
+For `https://` targets it also opens a TLS connection to report the certificate
+issuer and days until expiry (flagging under 30 days as medium, under 7 as
+high). Plain-HTTP final pages are flagged as medium severity.
+
 ### `log_analyzer`
 
 ```bash
@@ -385,9 +425,11 @@ osint-kit username_check octocat --format table
 osint-kit username_check octocat --site github --site codeberg
 ```
 
-Twenty-three allowlisted public profile pages, one handle at a time. robots.txt
-is checked per host and obeying it is the default. A 200 response is a *hint*,
-not proof of ownership — verify manually.
+Twenty-six allowlisted public profile pages, one handle at a time. robots.txt
+is checked per host and obeying it is the default. Sites are checked in parallel
+across hosts (the per-host 1 req/s rate limit still applies, so a run takes a
+couple of seconds instead of half a minute). A 200 response is a *hint*, not
+proof of ownership — verify manually.
 
 Sites that refuse a non-browser client (403/406/429 and friends) are not treated
 as "free": they are collapsed into one warning line naming the hosts, because a
@@ -430,12 +472,15 @@ flowchart TD
         P6[log_analyzer]
         P7[hashing]
         P8[username_check]
+        P9[url_recon]
+        P10[doc_metadata]
     end
 
     subgraph Report
         J[JSON]
         V[CSV]
         M[Markdown]
+        H[HTML]
         T[rich table]
     end
 
@@ -444,13 +489,13 @@ flowchart TD
     F1 --> D
     F1 --> E
     D --> C
-    C --> P1 & P2 & P3 & P4 & P5 & P6 & P7 & P8
-    P2 & P3 & P8 --> F
+    C --> P1 & P2 & P3 & P4 & P5 & P6 & P7 & P8 & P9 & P10
+    P2 & P3 & P8 & P9 --> F
     F --> G
     F --> E
     P8 --> R
-    P1 & P4 & P5 & P6 & P7 --> E
-    E --> J & V & M & T
+    P1 & P4 & P5 & P6 & P7 & P10 --> E
+    E --> J & V & M & H & T
 ```
 
 Design rules:
@@ -561,7 +606,10 @@ mypy                    # strict; config in pyproject.toml
 pytest --cov=osint_kit --cov-report=term-missing --cov-fail-under=80
 ```
 
-CI runs the same commands on Python 3.11 and 3.12.
+CI runs the same commands on Python 3.11 and 3.12 across Linux, macOS, and
+Windows. Publishing to PyPI runs on GitHub releases through trusted publishing
+(`.github/workflows/publish.yml`); the project and its `pypi` environment need
+to be configured once on PyPI.
 
 ### Tests and fixtures
 
@@ -622,8 +670,8 @@ public handles, but check).
 
 - Network plugins keep a response cache under the per-user cache directory
   (`%LOCALAPPDATA%\osint-kit\cache` on Windows,
-  `$XDG_CACHE_HOME/osint-kit` elsewhere). Disable with `--no-cache`; clear by
-  deleting the directory.
+  `$XDG_CACHE_HOME/osint-kit` elsewhere; macOS uses `~/.cache/osint-kit`).
+  Disable with `--no-cache`; clear by deleting the directory.
 
 ---
 
@@ -636,13 +684,22 @@ public handles, but check).
   serve 200 for missing users. Unknowns are reported as `unknown`, blocked hosts
   as one `blocked` warning, never as "available". Instagram and TikTok are
   deliberately absent: both answer 200 with a login wall for handles that do not
-  exist, so a status-code check there would be fiction.
+  exist, so a status-code check there would be fiction. Hosts are checked in
+  parallel; the per-host rate limit still applies.
 - EXIF support covers JPEG and PNG, common IFD0/Exif/GPS tags, and both TIFF
   byte orders. BigTIFF, HEIC, and maker notes are out of scope.
 - DNSSEC is inferred from DS/DNSKEY presence and the DoH AD bit, not from a
   local validating resolver.
 - RDAP and crt.sh are third-party services and can be slow or unavailable; the
   report notes the failure rather than failing the whole run.
+- `doc_metadata` reads the PDF Info dictionary (not arbitrary XMP fields) and
+  strips PDF metadata by blanking values in place to keep the xref table valid;
+  XMP streams are blanked only when stored uncompressed. Office stripping
+  rewrites `docProps/core.xml` and `docProps/app.xml` to empty; legacy `.doc`
+  and `.xls` binaries are out of scope.
+- `url_recon` checks one URL and its redirect hops; it is not a crawler, does
+  not assess page content, and TLS expiry depends on the local clock and a
+  direct TLS connection (skipped with `--no-tls`).
 
 ---
 

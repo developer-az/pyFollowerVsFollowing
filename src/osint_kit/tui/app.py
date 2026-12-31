@@ -35,6 +35,7 @@ SAVE_FORMATS: tuple[tuple[str, str, str], ...] = (
     ("md", "Markdown (.md)", "md"),
     ("json", "JSON (.json)", "json"),
     ("csv", "CSV (.csv)", "csv"),
+    ("html", "HTML (.html)", "html"),
 )
 _SEVERITY_ORDER = ("high", "medium", "low", "info")
 

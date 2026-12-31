@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlsplit
@@ -90,10 +91,19 @@ SITES: tuple[Site, ...] = (
     Site("codepen", "CodePen", "https://codepen.io/{u}"),
     Site("sourcehut", "SourceHut", "https://sr.ht/~{u}/"),
     Site("keybase", "Keybase", "https://keybase.io/{u}", note="Presence is a weak signal."),
+    Site("kaggle", "Kaggle", "https://www.kaggle.com/{u}"),
+    Site("dribbble", "Dribbble", "https://dribbble.com/{u}"),
+    Site("flickr", "Flickr", "https://www.flickr.com/people/{u}/"),
 )
 
 SITE_KEYS: tuple[str, ...] = tuple(site.key for site in SITES)
 _BY_KEY: dict[str, Site] = {site.key: site for site in SITES}
+_MAX_WORKERS = 8
+
+_HEADERS = {
+    "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en",
+}
 
 
 @dataclass(frozen=True)
@@ -204,10 +214,10 @@ def selected_sites(keys: Sequence[str] | None) -> tuple[Site, ...]:
 
 
 class UsernameCheckPlugin(BasePlugin):
-    """Check a username against 23 public profile pages."""
+    """Check a username against 26 public profile pages."""
 
     NAME = "username_check"
-    SUMMARY = "Check username availability on 23 allowlisted public sites (robots-aware)."
+    SUMMARY = "Check username availability on 26 allowlisted public sites (robots-aware)."
     NETWORK = True
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
@@ -237,8 +247,7 @@ class UsernameCheckPlugin(BasePlugin):
                 "note": "A 200 does not prove ownership; verify manually before relying on it.",
             },
         )
-        client = ctx.http()
-        blocked: list[SiteResult] = []
+        pending: list[Site] = []
         for site in sites:
             url = site_url(site, username)
             guard_url(site, url)
@@ -252,36 +261,40 @@ class UsernameCheckPlugin(BasePlugin):
                 )
                 report.stats["skipped_robots"] = report.stats.get("skipped_robots", 0) + 1
                 continue
-            response = client.get(
-                url,
-                headers={
-                    "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
-                    "Accept-Language": "en",
-                },
-            )
-            verdict, detail = evaluate_response(
-                site, response.status_code, response.text, username=username
-            )
-            result = SiteResult(
-                site=site, url=url, verdict=verdict, status=response.status_code, detail=detail
-            )
-            if verdict == "blocked":
+            pending.append(site)
+
+        client = ctx.http()
+
+        def fetch(url: str) -> tuple[int, str]:
+            response = client.get(url, headers=_HEADERS)
+            return response.status_code, response.text
+
+        results: list[SiteResult] = []
+        if pending:
+            # Distinct hosts run together; the client's per-host limiter still applies.
+            with ThreadPoolExecutor(max_workers=min(_MAX_WORKERS, len(pending))) as pool:
+                futures = [pool.submit(check_site, site, username, fetch) for site in pending]
+                results = [future.result() for future in futures]
+
+        blocked: list[SiteResult] = []
+        for result in results:
+            if result.verdict == "blocked":
                 blocked.append(result)
                 continue
             report.add(
                 category="username_status",
-                subject=site.key,
-                summary=f"{verdict}: {detail}",
+                subject=result.site.key,
+                summary=f"{result.verdict}: {result.detail}",
                 severity=Severity.INFO,
                 details={
-                    "url": url,
-                    "status": response.status_code,
-                    "verdict": verdict,
-                    "detail": detail,
-                    "note": site.note,
+                    "url": result.url,
+                    "status": result.status,
+                    "verdict": result.verdict,
+                    "detail": result.detail,
+                    "note": result.site.note,
                 },
             )
-            report.stats[verdict] = report.stats.get(verdict, 0) + 1
+            report.stats[result.verdict] = report.stats.get(result.verdict, 0) + 1
         if blocked:
             report.add(
                 category="username_status",
