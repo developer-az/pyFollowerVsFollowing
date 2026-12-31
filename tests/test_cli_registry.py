@@ -43,7 +43,7 @@ def builtin_plugins() -> dict[str, Plugin]:
     return load_plugins(include_entry_points=False)
 
 
-def test_builtin_registry_has_eight_plugins() -> None:
+def test_builtin_registry_has_ten_plugins() -> None:
     plugins = builtin_plugins()
     assert set(plugins) == {
         "social_diff",
@@ -51,9 +51,11 @@ def test_builtin_registry_has_eight_plugins() -> None:
         "rdap",
         "email_headers",
         "exif",
+        "doc_metadata",
         "log_analyzer",
         "hashing",
         "username_check",
+        "url_recon",
     }
     assert all(isinstance(plugin, Plugin) for plugin in plugins.values())
     assert by_name(plugins)["social_diff"].network is False
@@ -88,10 +90,12 @@ def test_entry_points_extend_and_warn(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_list_report_and_parser() -> None:
     plugins = builtin_plugins()
     report = cli.list_report(plugins)
-    assert report.stats == {"plugins": 8, "network": 3, "local": 5}
+    assert report.stats == {"plugins": 10, "network": 4, "local": 6}
     parser = cli.build_parser(plugins)
     help_text = parser.format_help()
     assert "social_diff" in help_text
+    assert "url_recon" in help_text
+    assert "doc_metadata" in help_text
     assert "list" in help_text
 
 
@@ -101,7 +105,7 @@ def test_cli_list_json() -> None:
     assert code == 0
     payload = json.loads(stdout.getvalue())
     assert payload["plugin"] == "list"
-    assert payload["stats"]["plugins"] == 8
+    assert payload["stats"]["plugins"] == 10
 
 
 def test_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -137,6 +141,26 @@ def test_cli_social_diff_end_to_end(fixtures: Path) -> None:
     assert {"non_follower", "fan"} <= categories
     assert payload["stats"]["followers"] == 4
     assert "not_instagram" not in json.dumps(payload)
+
+
+def test_cli_html_output(fixtures: Path) -> None:
+    stdout = StringIO()
+    code = cli.main(
+        [
+            "social_diff",
+            "--followers",
+            str(fixtures / "instagram_html"),
+            "--following",
+            str(fixtures / "instagram_html"),
+            "--format",
+            "html",
+        ],
+        plugins=builtin_plugins(),
+        stdout=stdout,
+    )
+    assert code == 0
+    assert stdout.getvalue().startswith("<!doctype html>")
+    assert "osint-kit report: social_diff" in stdout.getvalue()
 
 
 def test_cli_writes_output_file(fixtures: Path, tmp_path: Path) -> None:

@@ -183,8 +183,44 @@ PLUGIN_COPY: Mapping[str, PluginCopy] = {
             "osint-kit hashing --identify 2cf24dba5fb0a3...",
         ),
     ),
+    "url_recon": PluginCopy(
+        tagline="Follow a URL's redirects and check its security headers and TLS expiry.",
+        fields={
+            "url": FieldCopy(
+                "Which URL?",
+                "http:// or https://; a bare domain checks https://.",
+                primary=True,
+                example="https://example.com",
+            ),
+            "max_hops": FieldCopy("Most redirects to follow", "Default is 10."),
+            "no_tls": FieldCopy("Skip the TLS certificate check?", "Faster; no expiry date."),
+        },
+        example=("osint-kit url_recon example.com",),
+    ),
+    "doc_metadata": PluginCopy(
+        tagline="Read or strip metadata in PDF and Office documents.",
+        fields={
+            "documents": FieldCopy(
+                "Which documents?",
+                "One or more PDF, DOCX, XLSX, or PPTX files.",
+                primary=True,
+                example="~/Documents/report.pdf",
+            ),
+            "strip": FieldCopy(
+                "Remove the metadata instead of showing it?",
+                "Writes copies, never edits in place.",
+            ),
+            "dest": FieldCopy(
+                "Where should the cleaned files go?", "A file for one document, a folder for many."
+            ),
+        },
+        example=(
+            "osint-kit doc_metadata report.pdf",
+            "osint-kit doc_metadata report.pdf --strip --dest clean.pdf",
+        ),
+    ),
     "username_check": PluginCopy(
-        tagline="Check whether a username exists on 23 public sites, one request at a time.",
+        tagline="Check whether a username exists on 26 public sites, one request per site.",
         fields={
             "username": FieldCopy(
                 "Which username?",

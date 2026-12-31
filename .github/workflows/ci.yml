@@ -10,11 +10,12 @@ permissions:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} · Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.11", "3.12"]
 
     steps:
@@ -42,11 +43,36 @@ jobs:
         run: pytest --cov=osint_kit --cov-report=term-missing --cov-fail-under=80
 
       - name: CLI smoke test
+        shell: python
         run: |
-          osint-kit list --format json > list.json
-          python -c "import json; data=json.load(open('list.json')); assert data['stats']['plugins'] == 8"
-          python followerfollowing.py --help > /dev/null
-          osint-kit hashing --text abc --format json > /dev/null
+          import json, os, subprocess, sys
+          env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+          out = subprocess.run(
+              [sys.executable, "-m", "osint_kit", "list", "--format", "json"],
+              check=True, capture_output=True, text=True, env=env,
+          ).stdout
+          data = json.loads(out)
+          assert data["stats"]["plugins"] == 10, data["stats"]
+          assert data["stats"]["network"] == 4
+          subprocess.run(
+              [sys.executable, "followerfollowing.py", "--help"],
+              check=True, stdout=subprocess.DEVNULL, env=env,
+          )
+          subprocess.run(
+              [sys.executable, "-m", "osint_kit", "hashing", "--text", "abc", "--format", "html"],
+              check=True, stdout=subprocess.DEVNULL, env=env,
+          )
+          subprocess.run(
+              [sys.executable, "-m", "osint_kit", "url_recon", "--help"],
+              check=True, stdout=subprocess.DEVNULL, env=env,
+          )
 
       - name: Interactive smoke test
-        run: printf 'q\n' | osint-kit > /dev/null
+        shell: python
+        run: |
+          import os, subprocess, sys
+          env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+          subprocess.run(
+              [sys.executable, "-m", "osint_kit"],
+              input="q\n", text=True, check=True, stdout=subprocess.DEVNULL, env=env,
+          )

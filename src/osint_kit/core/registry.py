@@ -16,6 +16,7 @@ def builtin_plugin_types() -> tuple[type[BasePlugin], ...]:
     Imports live here (not at module import time in each plugin) so ``list``
     stays fast and a broken optional dependency cannot take down the CLI.
     """
+    from osint_kit.plugins.doc_metadata import DocMetadataPlugin
     from osint_kit.plugins.domain_recon import DomainReconPlugin
     from osint_kit.plugins.email_headers import EmailHeadersPlugin
     from osint_kit.plugins.exif import ExifPlugin
@@ -23,6 +24,7 @@ def builtin_plugin_types() -> tuple[type[BasePlugin], ...]:
     from osint_kit.plugins.log_analyzer import LogAnalyzerPlugin
     from osint_kit.plugins.rdap import RdapPlugin
     from osint_kit.plugins.social_diff import SocialDiffPlugin
+    from osint_kit.plugins.url_recon import UrlReconPlugin
     from osint_kit.plugins.username_check import UsernameCheckPlugin
 
     return (
@@ -31,9 +33,11 @@ def builtin_plugin_types() -> tuple[type[BasePlugin], ...]:
         RdapPlugin,
         EmailHeadersPlugin,
         ExifPlugin,
+        DocMetadataPlugin,
         LogAnalyzerPlugin,
         HashingPlugin,
         UsernameCheckPlugin,
+        UrlReconPlugin,
     )
 
 

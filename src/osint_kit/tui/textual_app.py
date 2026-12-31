@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import time
+import webbrowser
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -62,6 +63,7 @@ SAVE_FORMATS: tuple[tuple[str, str, str], ...] = (
     ("md", "Markdown (.md)", "md"),
     ("json", "JSON (.json)", "json"),
     ("csv", "CSV (.csv)", "csv"),
+    ("html", "HTML (.html)", "html"),
 )
 SKIP = "__none__"
 WIDGET = "field-"
@@ -865,6 +867,8 @@ class ResultScreen(Screen[None]):
 
     BINDINGS: ClassVar[list[BindingType]] = [
         ("s", "save", "Save"),
+        ("c", "copy", "Copy list"),
+        ("o", "open", "Open saved"),
         ("r", "again", "Run again"),
         ("escape", "back", "Menu"),
     ]
@@ -874,6 +878,7 @@ class ResultScreen(Screen[None]):
         self.plugin = plugin
         self.report = report
         self.elapsed = elapsed
+        self.saved_path: Path | None = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -910,7 +915,26 @@ class ResultScreen(Screen[None]):
             self.action_back()
 
     def action_save(self) -> None:
-        app_of(self).push_screen(SaveScreen(self.plugin, self.report))
+        app_of(self).push_screen(SaveScreen(self.plugin, self.report), callback=self._saved)
+
+    def _saved(self, path: Path | None) -> None:
+        if path is not None:
+            self.saved_path = path
+
+    def action_copy(self) -> None:
+        lines = [finding.subject for finding in self.report.findings]
+        if not lines:
+            self.notify("Nothing to copy.", severity="warning")
+            return
+        app_of(self).copy_to_clipboard("\n".join(lines))
+        self.notify(f"Copied {len(lines)} line(s) to the clipboard.")
+
+    def action_open(self) -> None:
+        if self.saved_path is None:
+            self.notify("Save the report first (press s).", severity="warning")
+            return
+        if not webbrowser.open(self.saved_path.resolve().as_uri()):
+            self.notify(f"Could not open {self.saved_path}", severity="error")
 
     def action_again(self) -> None:
         self.dismiss()

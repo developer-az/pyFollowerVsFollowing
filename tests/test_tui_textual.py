@@ -200,6 +200,50 @@ def test_save_writes_the_report(tmp_path: Path) -> None:
     assert '"plugin": "social_diff"' in target.read_text(encoding="utf-8")
 
 
+def test_copy_list_to_clipboard() -> None:
+    async def body(app: OsintKitApp, pilot: Pilot[None]) -> None:
+        await fill_social_diff(app, pilot)
+        await pilot.click("#run")
+        await wait_for(pilot, lambda: isinstance(app.screen, ResultScreen))
+        await pilot.press("c")
+        await pilot.pause()
+        assert app.clipboard.splitlines() == ["dave", "frank", "carol", "erin"]
+
+    scenario(body)
+
+
+def test_open_saved_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+
+    def opener(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    monkeypatch.setattr("osint_kit.tui.textual_app.webbrowser.open", opener)
+    target = tmp_path / "report.html"
+
+    async def body(app: OsintKitApp, pilot: Pilot[None]) -> None:
+        await fill_social_diff(app, pilot)
+        await pilot.click("#run")
+        await wait_for(pilot, lambda: isinstance(app.screen, ResultScreen))
+        await pilot.press("o")
+        await pilot.pause()
+        assert opened == []
+        await pilot.press("s")
+        await pilot.pause()
+        app.screen.query_one("#format", Select).value = "html"
+        await pilot.pause()
+        app.screen.query_one("#path", Input).value = str(target)
+        await pilot.click("#save")
+        await wait_for(pilot, lambda: isinstance(app.screen, ResultScreen))
+        await pilot.press("o")
+        await pilot.pause()
+        assert opened == [target.resolve().as_uri()]
+
+    scenario(body)
+    assert target.exists()
+
+
 def test_save_dialog_switches_extension() -> None:
     async def body(app: OsintKitApp, pilot: Pilot[None]) -> None:
         await fill_social_diff(app, pilot)
@@ -258,7 +302,7 @@ def test_offline_refuses_a_network_plugin() -> None:
         app = OsintKitApp(load_plugins(), offline=True)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            await pilot.press("7")
+            await pilot.press("8")
             await pilot.pause()
             assert isinstance(app.screen, PluginFormScreen)
             assert app.screen.plugin.network
@@ -274,7 +318,7 @@ def test_offline_refuses_a_network_plugin() -> None:
 
 def test_network_plugin_asks_before_running() -> None:
     async def body(app: OsintKitApp, pilot: Pilot[None]) -> None:
-        await pilot.press("7")
+        await pilot.press("8")
         await pilot.pause()
         form = app.screen
         assert isinstance(form, PluginFormScreen)
@@ -291,7 +335,7 @@ def test_network_plugin_asks_before_running() -> None:
 
 def test_group_select_shows_only_the_chosen_row() -> None:
     async def body(app: OsintKitApp, pilot: Pilot[None]) -> None:
-        await pilot.press("5")
+        await pilot.press("6")
         await pilot.pause()
         form = app.screen
         assert isinstance(form, PluginFormScreen)

@@ -72,7 +72,7 @@ doesn't contain your messages or photos.
 Pick **one** of A, B, or C. A is the shortest if you're comfortable installing
 `uv`. B avoids git. C needs only Python.
 
-### Option A — uv + GitHub (recommended)
+### Option A — uv (recommended)
 
 1. Install **uv** (once). In a terminal:
 
@@ -93,12 +93,20 @@ Pick **one** of A, B, or C. A is the shortest if you're comfortable installing
 2. Install osint-kit:
 
    ```bash
+   uv tool install "osint-kit[tui]"
+   ```
+
+   That one-liner works once the package is published to PyPI. If uv replies
+   that it can't find `osint-kit` (the PyPI release hasn't happened yet),
+   install straight from GitHub instead — this needs
+   [git](https://git-scm.com/downloads):
+
+   ```bash
    uv tool install "osint-kit[tui] @ git+https://github.com/developer-az/pyFollowerVsFollowing.git"
    ```
 
-   If this says git is missing: on macOS run `xcode-select --install`, on
-   Windows install [Git for Windows](https://git-scm.com/download/win), or use
-   Option B instead.
+   If git is missing: on macOS run `xcode-select --install`, on Windows install
+   [Git for Windows](https://git-scm.com/download/win), or use Option B instead.
 
 3. Check it worked:
 
@@ -194,8 +202,9 @@ They follow you, you don't follow back (2)
 
 Prefer clicking to typing? Run `osint-kit` with no arguments. The full-screen app
 opens with `social_diff` first (it's marked **start here**). Press `enter`,
-click **Browse…** (it accepts the `.zip` directly), then `ctrl+r` to run and `s`
-to save.
+click **Browse…** (it accepts the `.zip` directly), then `ctrl+r` to run. On the
+result screen, `c` copies the handle list to your clipboard, `s` saves, and `o`
+opens the file you just saved.
 
 ![Pick social_diff in the app](docs/screenshots/01-choose-a-tool.png)
 
@@ -227,6 +236,7 @@ osint-kit me --output who-follows-me.txt          # plain text, grouped like abo
 osint-kit me --format csv --output who-follows-me.csv
 osint-kit me --format json --output who-follows-me.json
 osint-kit me --format md --output who-follows-me.md
+osint-kit me --format html --output who-follows-me.html   # open it in a browser
 ```
 
 **Never share the ZIP itself** — only share the report if you want to (it

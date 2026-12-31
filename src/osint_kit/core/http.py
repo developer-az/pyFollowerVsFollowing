@@ -113,6 +113,7 @@ class HttpClient:
         params: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None,
         use_cache: bool = True,
+        follow_redirects: bool | None = None,
     ) -> HttpResponse:
         """Perform one logical request, retrying transient failures."""
         key = cache_key(method, url, params)
@@ -131,7 +132,16 @@ class HttpClient:
         for attempt in range(self.retries + 1):
             self.limiter.acquire(url)
             try:
-                raw = self._client.request(method, url, params=params, headers=headers)
+                if follow_redirects is None:
+                    raw = self._client.request(method, url, params=params, headers=headers)
+                else:
+                    raw = self._client.request(
+                        method,
+                        url,
+                        params=params,
+                        headers=headers,
+                        follow_redirects=follow_redirects,
+                    )
             except httpx.TransportError as exc:
                 last_error = exc
                 if attempt < self.retries:
@@ -181,8 +191,16 @@ class HttpClient:
         params: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None,
         use_cache: bool = True,
+        follow_redirects: bool | None = None,
     ) -> HttpResponse:
-        return self.request("GET", url, params=params, headers=headers, use_cache=use_cache)
+        return self.request(
+            "GET",
+            url,
+            params=params,
+            headers=headers,
+            use_cache=use_cache,
+            follow_redirects=follow_redirects,
+        )
 
     def get_json(
         self,

@@ -56,7 +56,9 @@ def _render_social_diff(report: Report, *, width: int) -> str:
         console.print()
         console.print(f"[bold]{title} ({len(items)})[/bold]")
         for finding in items:
-            console.print(f"  {finding.subject}")
+            since = finding.details.get("since")
+            suffix = f"  (since {since})" if since else ""
+            console.print(f"  {finding.subject}{suffix}")
     if not printed:
         console.print()
         console.print("[dim]No accounts in the selected lists.[/dim]")

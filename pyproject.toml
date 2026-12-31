@@ -52,6 +52,8 @@ exif = "osint_kit.plugins.exif:ExifPlugin"
 log_analyzer = "osint_kit.plugins.log_analyzer:LogAnalyzerPlugin"
 hashing = "osint_kit.plugins.hashing:HashingPlugin"
 username_check = "osint_kit.plugins.username_check:UsernameCheckPlugin"
+url_recon = "osint_kit.plugins.url_recon:UrlReconPlugin"
+doc_metadata = "osint_kit.plugins.doc_metadata:DocMetadataPlugin"
 
 [project.urls]
 Homepage = "https://github.com/developer-az/pyFollowerVsFollowing"
