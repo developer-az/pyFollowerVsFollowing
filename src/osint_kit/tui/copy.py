@@ -45,25 +45,29 @@ PLUGIN_COPY: Mapping[str, PluginCopy] = {
         fields={
             "followers": FieldCopy(
                 "Where are your followers?",
-                "The followers_*.html file, or the folder that holds your export.",
+                "The export .zip, the export folder, or a followers_*.html file.",
                 primary=True,
-                example="~/Downloads/instagram-export",
+                example="~/Downloads/instagram-export.zip",
             ),
             "following": FieldCopy(
                 "And your following list?",
-                "following.html, or the same export folder.",
+                "following.html, or the same export .zip or folder.",
                 primary=True,
-                example="~/Downloads/instagram-export/following.html",
+                example="~/Downloads/instagram-export.zip",
             ),
             "previous": FieldCopy(
                 "Compare against an older export?",
                 "Optional. Adds who you gained and who you lost since then.",
                 primary=True,
-                example="~/Downloads/instagram-export-old",
+                example="~/Downloads/instagram-export-old.zip",
             ),
             "include_mutuals": FieldCopy(
                 "List your mutual follows as well?",
                 "Useful on small accounts, very noisy on large ones.",
+            ),
+            "only": FieldCopy(
+                "Show only one list instead of all of them?",
+                "Default shows non-followers, fans, and any changes since an older export.",
             ),
         },
         example=("osint-kit social_diff --followers ./export --following ./export/following.html",),

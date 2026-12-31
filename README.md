@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/developer-az/pyFollowerVsFollowing/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Python 3.11 and 3.12" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-0b3558">
-  <img alt="251 tests passing" src="https://img.shields.io/badge/tests-251%20passing-0b3558">
+  <img alt="268 tests passing" src="https://img.shields.io/badge/tests-268%20passing-0b3558">
   <img alt="90% coverage" src="https://img.shields.io/badge/coverage-90%25-0b3558">
   <img alt="mypy strict" src="https://img.shields.io/badge/mypy-strict-0b3558">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-006bff">
@@ -42,6 +42,7 @@ you can drive without memorising a single flag. The promise is the same as day
 one: **it reads the data you gave it, and nothing else.**
 
 ```bash
+osint-kit me                                # who follows you back? finds your export
 osint-kit                                   # asks, then runs
 osint-kit social_diff --followers ... --following ...   # or skip the questions
 ```
@@ -86,26 +87,37 @@ osint-kit list                      # what is installed, and what uses the netwo
 The console script is `osint-kit`; `python -m osint_kit` is equivalent.
 
 **The original use case.** Request your Instagram data export (HTML or JSON),
-extract it, and point the tool at it — the app offers the files it finds in the
-current folder, `Downloads`, or `Desktop`:
+download it, and let the tool find it. `osint-kit me` reads the newest export
+(folder or `.zip`) in the current folder, `Downloads`, or `Desktop` — no
+unzipping and no paths to type. If an older export is there too, gained and
+lost followers are included automatically:
+
+```bash
+osint-kit me
+osint-kit me --path path/to/instagram-export.zip --only non_followers
+```
+
+```
+osint-kit - social_diff
+you follow: 4 · follow you: 4 · mutual: 2 · don't follow you back: 2 · you don't follow back: 2
+
+You follow them, they don't follow you back (2)
+  dave
+  frank
+
+They follow you, you don't follow back (2)
+  carol
+  erin
+```
+
+The same analysis stays reachable with explicit flags (folders and `.zip`
+archives both work):
 
 ```bash
 osint-kit social_diff \
   --followers path/to/followers_1.html path/to/followers_2.html \
   --following path/to/following.html \
   --format table
-```
-
-```
-                             osint-kit - social_diff
-+--------------+--------------------------------+----------+------------------------------------------+
-| Category     | Subject                        | Severity | Summary                                  |
-|--------------+--------------------------------+----------+------------------------------------------|
-| non_follower | accountthatdoesntfollowyouback | info     | You follow this account but it does not  |
-|              |                                |          | follow you back.                         |
-| fan          | accountthatfollowsyouback2     | info     | This account follows you and you do not  |
-|              |                                |          | follow it back.                          |
-+--------------+--------------------------------+----------+------------------------------------------+
 ```
 
 The legacy entry point still works for the original tutorial. It reads
@@ -116,9 +128,9 @@ python followerfollowing.py
 ```
 
 > **Never commit a real export.** `.gitignore` blocks `followers*.html`,
-> `following.html`, `followers*.json`, and `following.json` outside the synthetic
-> test fixtures. If you ever committed one, purge it from history — see
-> [Privacy](#privacy).
+> `following.html`, `followers*.json`, `following.json`, and
+> `instagram-*.zip` outside the synthetic test fixtures. If you ever committed
+> one, purge it from history — see [Privacy](#privacy).
 
 ---
 
@@ -272,7 +284,7 @@ tool.
 
 | Plugin | Data source | Network? | Privacy behaviour |
 | --- | --- | --- | --- |
-| `social_diff` | Your Instagram export (HTML/JSON) | No | Local files only; nothing is uploaded. Handles pagination and duplicates. |
+| `social_diff` | Your Instagram export (HTML/JSON, folder or ZIP) | No | Local files only; nothing is uploaded. Handles pagination and duplicates. |
 | `domain_recon` | Google DoH, crt.sh | Yes | Queries only the domain you name; no zone transfer, no brute force. Public endpoints only. |
 | `rdap` | rdap.org, Team Cymru DoH | Yes | Registration data for one domain/IP; no WHOIS scraping behind a form. |
 | `email_headers` | Raw headers you supply | No | Local parsing; body is ignored. Use on your own mail or with consent. |
@@ -300,6 +312,11 @@ Reads your export and reports three kinds of edge:
 - `mutual` — both (use `--include-mutuals`).
 - `--previous OLD_EXPORT` — compare snapshots and emit `new_follower` /
   `lost_follower`.
+- `--only non_followers fans mutuals new_followers lost_followers` — emit just
+  the lists you ask for.
+- Accepts files, folders, or Instagram's `.zip` archive directly (read in
+  memory, never extracted; zips over 64 MiB per entry / 256 MiB total are
+  refused).
 
 ### `domain_recon`
 

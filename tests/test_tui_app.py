@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import zipfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -201,12 +202,16 @@ def test_advanced_options_and_flag() -> None:
             ("text", ""),
             ("confirm", "y"),
             ("confirm", "y"),
+            ("choice", "non_followers"),
             ("choice", "back"),
             ("choice", "q"),
         ]
     )
     assert session.run() == 0
-    assert "mutual" in output.getvalue().lower()
+    rendered = output.getvalue()
+    assert "mutual" in rendered.lower()
+    assert "You follow them, they don't follow you back (2)" in rendered
+    assert "They follow you, you don't follow back (" not in rendered
 
 
 def test_choice_and_number_fields() -> None:
@@ -269,7 +274,34 @@ def test_detected_export_is_offered() -> None:
         exports=[candidate],
     )
     assert session.run() == 0
-    assert "followers=4" in output.getvalue()
+    rendered = output.getvalue()
+    assert "you follow: 4 · follow you: 4 · mutual: 2" in rendered
+    assert "don't follow you back: 2 · you don't follow back: 2" in rendered
+    assert "You follow them, they don't follow you back (2)" in rendered
+    assert "They follow you, you don't follow back (2)" in rendered
+
+
+def test_detected_zip_export_is_offered(tmp_path: Path) -> None:
+    archive = tmp_path / "instagram-export.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.write(HTML / "followers_1.html", "followers_and_following/followers_1.html")
+        zf.write(HTML / "following.html", "followers_and_following/following.html")
+    candidate = ExportCandidate(folder=archive, followers=(archive,), following=archive)
+    session, output = app(
+        [
+            ("choice", "1"),
+            ("choice", "1"),
+            ("choice", "1"),
+            ("text", ""),
+            ("confirm", "n"),
+            ("choice", "back"),
+            ("choice", "q"),
+        ],
+        exports=[candidate],
+    )
+    assert session.run() == 0
+    rendered = output.getvalue()
+    assert "you follow: 4 · follow you: 3 · mutual: 2" in rendered
 
 
 def test_detected_export_can_be_bypassed_for_a_typed_path() -> None:

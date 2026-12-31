@@ -72,6 +72,39 @@ def test_csv_escapes_details_into_one_cell() -> None:
     assert '""n"": 1' in lines[1]
 
 
+def test_social_diff_table_leads_with_summary_and_sections() -> None:
+    report = Report(
+        plugin="social_diff",
+        target="4 followers / 5 following",
+        stats={"followers": 4, "following": 5, "non_followers": 2, "fans": 1, "mutuals": 2},
+    )
+    report.add(category="fan", subject="carol", summary="fan")
+    report.add(category="non_follower", subject="dave", summary="non")
+    report.add(category="non_follower", subject="frank", summary="non")
+    text = render_table(report, width=120)
+    assert "osint-kit - social_diff" in text
+    assert (
+        "you follow: 5 · follow you: 4 · mutual: 2 · "
+        "don't follow you back: 2 · you don't follow back: 1"
+    ) in text
+    non_section = text.index("You follow them, they don't follow you back (2)")
+    fan_section = text.index("They follow you, you don't follow back (1)")
+    assert non_section < fan_section
+    assert "  dave\n  frank" in text
+    assert "  carol" in text
+
+
+def test_social_diff_table_with_selected_empty_list() -> None:
+    report = Report(
+        plugin="social_diff",
+        target="1 followers / 1 following",
+        stats={"followers": 1, "following": 1, "non_followers": 0, "fans": 0, "mutuals": 1},
+    )
+    text = render_table(report)
+    assert "No accounts in the selected lists." in text
+    assert "You follow them" not in text
+
+
 def test_extend_and_unknown_format() -> None:
     report = Report(plugin="demo", target="x")
     report.extend(make_report().findings)
