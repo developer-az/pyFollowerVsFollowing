@@ -62,6 +62,17 @@ app.
 
 ## Quick start
 
+Install it once (from PyPI):
+
+```bash
+uv tool install "passive-osint-kit[tui]"   # installs the `osint-kit` command
+```
+
+No uv yet? One line: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+(macOS/Linux) or `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+(Windows). `pip install "passive-osint-kit[tui]"` works too. The PyPI package is
+called **`passive-osint-kit`**; the command it installs is **`osint-kit`**.
+
 **Just want to see who doesn't follow you back?**
 **[Follow TUTORIAL.md](TUTORIAL.md)** — a literal click-by-click walkthrough from
 requesting your Instagram export to reading your two lists.
